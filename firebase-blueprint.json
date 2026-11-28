@@ -1,0 +1,40 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile document",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 256 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "BannerState": {
+      "title": "BannerState",
+      "description": "Wish tracker drops and empty pulls for a specific banner",
+      "type": "object",
+      "properties": {
+        "bannerId": { "type": "string", "enum": ["character", "weapon", "standard", "chronicled", "beginner"] },
+        "emptyPulls": { "type": "integer" },
+        "drops": {
+          "type": "array",
+          "description": "List of drop events"
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bannerId", "emptyPulls", "drops", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile document"
+    },
+    "/users/{userId}/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/BannerState" },
+      "description": "User's wish records per banner"
+    }
+  }
+}

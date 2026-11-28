@@ -1,0 +1,4549 @@
+{
+  "updatedAt": 1795869370248,
+  "items": [
+    {
+      "id": "avatar:10000078",
+      "kind": "character",
+      "name": "Аль-Хайтам",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Alhatham",
+      "route": "Alhaitham",
+      "aliases": [
+        "Alhaitham"
+      ],
+      "element": "Grass",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000038",
+      "kind": "character",
+      "name": "Альбедо",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Albedo",
+      "route": "Albedo",
+      "aliases": [
+        "Albedo"
+      ],
+      "element": "Rock",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000096",
+      "kind": "character",
+      "name": "Арлекино",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Arlecchino",
+      "route": "Arlecchino",
+      "aliases": [
+        "Arlecchino"
+      ],
+      "element": "Fire",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000002",
+      "kind": "character",
+      "name": "Аяка",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Ayaka",
+      "route": "Kamisato Ayaka",
+      "aliases": [
+        "Камисато Аяка",
+        "Kamisato Ayaka"
+      ],
+      "element": "Ice",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000066",
+      "kind": "character",
+      "name": "Аято",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Ayato",
+      "route": "Kamisato Ayato",
+      "aliases": [
+        "Камисато Аято",
+        "Kamisato Ayato"
+      ],
+      "element": "Water",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000082",
+      "kind": "character",
+      "name": "Бай Чжу",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Baizhuer",
+      "route": "Baizhu",
+      "aliases": [
+        "Baizhu"
+      ],
+      "element": "Grass",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000111",
+      "kind": "character",
+      "name": "Вареса",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Varesa",
+      "route": "Varesa",
+      "aliases": [
+        "Varesa"
+      ],
+      "element": "Electric",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000128",
+      "kind": "character",
+      "name": "Варка",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Varka",
+      "route": "Varka",
+      "aliases": [
+        "Varka"
+      ],
+      "element": "Wind",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000022",
+      "kind": "character",
+      "name": "Венти",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Venti",
+      "route": "Venti",
+      "aliases": [
+        "Venti"
+      ],
+      "element": "Wind",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000143",
+      "kind": "character",
+      "name": "Весна",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Vesna",
+      "route": "Vesna",
+      "aliases": [
+        "Vesna"
+      ],
+      "element": "Wind",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000140",
+      "kind": "character",
+      "name": "Водяница",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Vodyanitsa",
+      "route": "Vodyanitsa",
+      "aliases": [
+        "Vodyanitsa"
+      ],
+      "element": "Water",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000037",
+      "kind": "character",
+      "name": "Гань Юй",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Ganyu",
+      "route": "Ganyu",
+      "aliases": [
+        "Ganyu"
+      ],
+      "element": "Ice",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000003",
+      "kind": "character",
+      "name": "Джинн",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Qin",
+      "route": "Jean",
+      "aliases": [
+        "Jean"
+      ],
+      "element": "Wind",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000016",
+      "kind": "character",
+      "name": "Дилюк",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Diluc",
+      "route": "Diluc",
+      "aliases": [
+        "Diluc"
+      ],
+      "element": "Fire",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000123",
+      "kind": "character",
+      "name": "Дурин",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Durin",
+      "route": "Durin",
+      "aliases": [
+        "Durin"
+      ],
+      "element": "Fire",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000079",
+      "kind": "character",
+      "name": "Дэхья",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Dehya",
+      "route": "Dehya",
+      "aliases": [
+        "Dehya"
+      ],
+      "element": "Fire",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000060",
+      "kind": "character",
+      "name": "Е Лань",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Yelan",
+      "route": "Yelan",
+      "aliases": [
+        "Yelan"
+      ],
+      "element": "Water",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000049",
+      "kind": "character",
+      "name": "Ёимия",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Yoimiya",
+      "route": "Yoimiya",
+      "aliases": [
+        "Yoimiya"
+      ],
+      "element": "Fire",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000116",
+      "kind": "character",
+      "name": "Инеффа",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Ineffa",
+      "route": "Ineffa",
+      "aliases": [
+        "Ineffa"
+      ],
+      "element": "Electric",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000057",
+      "kind": "character",
+      "name": "Итто",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Itto",
+      "route": "Arataki Itto",
+      "aliases": [
+        "Аратаки Итто",
+        "Arataki Itto"
+      ],
+      "element": "Rock",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000047",
+      "kind": "character",
+      "name": "Кадзуха",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Kazuha",
+      "route": "Kaedehara Kazuha",
+      "aliases": [
+        "Каэдэхара Кадзуха",
+        "Kaedehara Kazuha"
+      ],
+      "element": "Wind",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000101",
+      "kind": "character",
+      "name": "Кинич",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Kinich",
+      "route": "Kinich",
+      "aliases": [
+        "Kinich"
+      ],
+      "element": "Grass",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000029",
+      "kind": "character",
+      "name": "Кли",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Klee",
+      "route": "Klee",
+      "aliases": [
+        "Klee"
+      ],
+      "element": "Fire",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000098",
+      "kind": "character",
+      "name": "Клоринда",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Clorinde",
+      "route": "Clorinde",
+      "aliases": [
+        "Clorinde"
+      ],
+      "element": "Electric",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000054",
+      "kind": "character",
+      "name": "Кокоми",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Kokomi",
+      "route": "Sangonomiya Kokomi",
+      "aliases": [
+        "Сангономия Кокоми",
+        "Sangonomiya Kokomi"
+      ],
+      "element": "Water",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000125",
+      "kind": "character",
+      "name": "Коломбина",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Columbina",
+      "route": "Columbina",
+      "aliases": [
+        "Columbina"
+      ],
+      "element": "Water",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000042",
+      "kind": "character",
+      "name": "Кэ Цин",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Keqing",
+      "route": "Keqing",
+      "aliases": [
+        "Keqing"
+      ],
+      "element": "Electric",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000119",
+      "kind": "character",
+      "name": "Лаума",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Lauma",
+      "route": "Lauma",
+      "aliases": [
+        "Lauma"
+      ],
+      "element": "Grass",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000084",
+      "kind": "character",
+      "name": "Лини",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Liney",
+      "route": "Lyney",
+      "aliases": [
+        "Lyney"
+      ],
+      "element": "Fire",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000130",
+      "kind": "character",
+      "name": "Линнея",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Linnea",
+      "route": "Linnea",
+      "aliases": [
+        "Linnea"
+      ],
+      "element": "Rock",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000129",
+      "kind": "character",
+      "name": "Лоэн",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Lohen",
+      "route": "Lohen",
+      "aliases": [
+        "Lohen"
+      ],
+      "element": "Ice",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000106",
+      "kind": "character",
+      "name": "Мавуика",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Mavuika",
+      "route": "Mavuika",
+      "aliases": [
+        "Mavuika"
+      ],
+      "element": "Fire",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000118",
+      "kind": "character",
+      "name": "Манекен (ж)",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_MannequinGirl",
+      "route": "Manekina",
+      "aliases": [
+        "Manekina"
+      ],
+      "element": null,
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000117",
+      "kind": "character",
+      "name": "Манекен (м)",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_MannequinBoy",
+      "route": "Manekin",
+      "aliases": [
+        "Manekin"
+      ],
+      "element": null,
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000109",
+      "kind": "character",
+      "name": "Мидзуки",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Mizuki",
+      "route": "Yumemizuki Mizuki",
+      "aliases": [
+        "Юмэмидзуки Мидзуки",
+        "Yumemizuki Mizuki"
+      ],
+      "element": "Wind",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000136",
+      "kind": "character",
+      "name": "Митя",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Mitya",
+      "route": "Mitya",
+      "aliases": [
+        "Mitya"
+      ],
+      "element": "Electric",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000041",
+      "kind": "character",
+      "name": "Мона",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Mona",
+      "route": "Mona",
+      "aliases": [
+        "Mona"
+      ],
+      "element": "Water",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000102",
+      "kind": "character",
+      "name": "Муалани",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Mualani",
+      "route": "Mualani",
+      "aliases": [
+        "Mualani"
+      ],
+      "element": "Water",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000091",
+      "kind": "character",
+      "name": "Навия",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Navia",
+      "route": "Navia",
+      "aliases": [
+        "Navia"
+      ],
+      "element": "Rock",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000073",
+      "kind": "character",
+      "name": "Нахида",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Nahida",
+      "route": "Nahida",
+      "aliases": [
+        "Nahida"
+      ],
+      "element": "Grass",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000087",
+      "kind": "character",
+      "name": "Нёвиллет",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Neuvillette",
+      "route": "Neuvillette",
+      "aliases": [
+        "Neuvillette"
+      ],
+      "element": "Water",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000122",
+      "kind": "character",
+      "name": "Нефер",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Nefer",
+      "route": "Nefer",
+      "aliases": [
+        "Nefer"
+      ],
+      "element": "Grass",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000131",
+      "kind": "character",
+      "name": "Николь",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Nicole",
+      "route": "Nicole",
+      "aliases": [
+        "Nicole"
+      ],
+      "element": "Fire",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000070",
+      "kind": "character",
+      "name": "Нилу",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Nilou",
+      "route": "Nilou",
+      "aliases": [
+        "Nilou"
+      ],
+      "element": "Water",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000150",
+      "kind": "character",
+      "name": "Одетта",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Odette",
+      "route": "Odette",
+      "aliases": [
+        "Odette"
+      ],
+      "element": "Ice",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000052",
+      "kind": "character",
+      "name": "Райдэн",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Shougun",
+      "route": "Raiden Shogun",
+      "aliases": [
+        "Сёгун Райдэн",
+        "Баал",
+        "Эи",
+        "Raiden Shogun"
+      ],
+      "element": "Electric",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000086",
+      "kind": "character",
+      "name": "Ризли",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Wriothesley",
+      "route": "Wriothesley",
+      "aliases": [
+        "Wriothesley"
+      ],
+      "element": "Ice",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000071",
+      "kind": "character",
+      "name": "Сайно",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Cyno",
+      "route": "Cyno",
+      "aliases": [
+        "Cyno"
+      ],
+      "element": "Electric",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000133",
+      "kind": "character",
+      "name": "Сандроне",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_MarionetteNew",
+      "route": "Sandrone",
+      "aliases": [
+        "Sandrone"
+      ],
+      "element": "Ice",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000095",
+      "kind": "character",
+      "name": "Сиджвин",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Sigewinne",
+      "route": "Sigewinne",
+      "aliases": [
+        "Sigewinne"
+      ],
+      "element": "Water",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000107",
+      "kind": "character",
+      "name": "Ситлали",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Citlali",
+      "route": "Citlali",
+      "aliases": [
+        "Citlali"
+      ],
+      "element": "Ice",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000114",
+      "kind": "character",
+      "name": "Скирк",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_SkirkNew",
+      "route": "Skirk",
+      "aliases": [
+        "Skirk"
+      ],
+      "element": "Ice",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000075",
+      "kind": "character",
+      "name": "Странник",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Wanderer",
+      "route": "Wanderer",
+      "aliases": [
+        "Скарамучча",
+        "Wanderer"
+      ],
+      "element": "Wind",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000093",
+      "kind": "character",
+      "name": "Сянь Юнь",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Liuyun",
+      "route": "Xianyun",
+      "aliases": [
+        "Xianyun"
+      ],
+      "element": "Wind",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000026",
+      "kind": "character",
+      "name": "Сяо",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Xiao",
+      "route": "Xiao",
+      "aliases": [
+        "Xiao"
+      ],
+      "element": "Wind",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000033",
+      "kind": "character",
+      "name": "Тарталья",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Tartaglia",
+      "route": "Tartaglia",
+      "aliases": [
+        "Чайльд",
+        "Аякс",
+        "Tartaglia"
+      ],
+      "element": "Water",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000069",
+      "kind": "character",
+      "name": "Тигнари",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Tighnari",
+      "route": "Tighnari",
+      "aliases": [
+        "Tighnari"
+      ],
+      "element": "Grass",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000094",
+      "kind": "character",
+      "name": "Тиори",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Chiori",
+      "route": "Chiori",
+      "aliases": [
+        "Чиори",
+        "Chiori"
+      ],
+      "element": "Rock",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000120",
+      "kind": "character",
+      "name": "Флинс",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Flins",
+      "route": "Flins",
+      "aliases": [
+        "Flins"
+      ],
+      "element": "Electric",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000089",
+      "kind": "character",
+      "name": "Фурина",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Furina",
+      "route": "Furina",
+      "aliases": [
+        "Furina"
+      ],
+      "element": "Water",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000046",
+      "kind": "character",
+      "name": "Ху Тао",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Hutao",
+      "route": "Hu Tao",
+      "aliases": [
+        "Hu Tao"
+      ],
+      "element": "Fire",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000126",
+      "kind": "character",
+      "name": "Цзы Бай",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Zibai",
+      "route": "Zibai",
+      "aliases": [
+        "Zibai"
+      ],
+      "element": "Rock",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000035",
+      "kind": "character",
+      "name": "Ци Ци",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Qiqi",
+      "route": "Qiqi",
+      "aliases": [
+        "Qiqi"
+      ],
+      "element": "Ice",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000104",
+      "kind": "character",
+      "name": "Часка",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Chasca",
+      "route": "Chasca",
+      "aliases": [
+        "Chasca"
+      ],
+      "element": "Wind",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000030",
+      "kind": "character",
+      "name": "Чжун Ли",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Zhongli",
+      "route": "Zhongli",
+      "aliases": [
+        "Zhongli"
+      ],
+      "element": "Rock",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000103",
+      "kind": "character",
+      "name": "Шилонен",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Xilonen",
+      "route": "Xilonen",
+      "aliases": [
+        "Xilonen"
+      ],
+      "element": "Rock",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000063",
+      "kind": "character",
+      "name": "Шэнь Хэ",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Shenhe",
+      "route": "Shenhe",
+      "aliases": [
+        "Shenhe"
+      ],
+      "element": "Ice",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000062",
+      "kind": "character",
+      "name": "Элой",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Aloy",
+      "route": "Aloy",
+      "aliases": [
+        "Aloy"
+      ],
+      "element": "Ice",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000099",
+      "kind": "character",
+      "name": "Эмилия",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Emilie",
+      "route": "Emilie",
+      "aliases": [
+        "Emilie"
+      ],
+      "element": "Grass",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000051",
+      "kind": "character",
+      "name": "Эола",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Eula",
+      "route": "Eula",
+      "aliases": [
+        "Eula"
+      ],
+      "element": "Ice",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000112",
+      "kind": "character",
+      "name": "Эскофье",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Escoffier",
+      "route": "Escoffier",
+      "aliases": [
+        "Escoffier"
+      ],
+      "element": "Ice",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000058",
+      "kind": "character",
+      "name": "Яэ Мико",
+      "rank": 5,
+      "icon": "UI_AvatarIcon_Yae",
+      "route": "Yae Miko",
+      "aliases": [
+        "Yae Miko"
+      ],
+      "element": "Electric",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15508",
+      "kind": "weapon",
+      "name": "Аква симулякрум",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Kirin",
+      "route": "Aqua Simulacra",
+      "aliases": [
+        "Aqua Simulacra"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:15514",
+      "kind": "weapon",
+      "name": "Алое перо звёздного грифа",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Qoyllorsnova",
+      "route": "Astral Vulture's Crimson Plumage",
+      "aliases": [
+        "Astral Vulture's Crimson Plumage"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11518",
+      "kind": "weapon",
+      "name": "Атаме артис",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Motsognir",
+      "route": "Athame Artis",
+      "aliases": [
+        "Athame Artis"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14517",
+      "kind": "weapon",
+      "name": "Бдение взывающего к звёздам",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Figurines",
+      "route": "Starcaller's Watch",
+      "aliases": [
+        "Starcaller's Watch"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:13517",
+      "kind": "weapon",
+      "name": "Бедствие и раскаяние",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Carbine",
+      "route": "Disaster and Remorse",
+      "aliases": [
+        "Disaster and Remorse"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:11513",
+      "kind": "weapon",
+      "name": "Блеск тихих вод",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Regalis",
+      "route": "Splendor of Tranquil Waters",
+      "aliases": [
+        "Splendor of Tranquil Waters"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14505",
+      "kind": "weapon",
+      "name": "Великолепие лазурного свода",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Morax",
+      "route": "Jadefall's Splendor",
+      "aliases": [
+        "Jadefall's Splendor"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:12512",
+      "kind": "weapon",
+      "name": "Вердикт",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_GoldenVerdict",
+      "route": "Verdict",
+      "aliases": [
+        "Verdict"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:14506",
+      "kind": "weapon",
+      "name": "Вечное лунное сияние",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Kaleido",
+      "route": "Everlasting Moonglow",
+      "aliases": [
+        "Everlasting Moonglow"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:12502",
+      "kind": "weapon",
+      "name": "Волчья погибель",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_Wolfmound",
+      "route": "Wolf's Gravestone",
+      "aliases": [
+        "Wolf's Gravestone"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:14512",
+      "kind": "weapon",
+      "name": "Воспоминания Тулайтуллы",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Alaya",
+      "route": "Tulaytullah's Remembrance",
+      "aliases": [
+        "Tulaytullah's Remembrance"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14522",
+      "kind": "weapon",
+      "name": "Вызов ноктюрна",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Brisingamen",
+      "route": "Nocturne's Curtain Call",
+      "aliases": [
+        "Nocturne's Curtain Call"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14523",
+      "kind": "weapon",
+      "name": "Гептада ангела",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_FairyGarden",
+      "route": "Angelos' Heptades",
+      "aliases": [
+        "Angelos' Heptades"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15509",
+      "kind": "weapon",
+      "name": "Громовой пульс",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Narukami",
+      "route": "Thundering Pulse",
+      "aliases": [
+        "Thundering Pulse"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11505",
+      "kind": "weapon",
+      "name": "Драгоценный омут",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Morax",
+      "route": "Primordial Jade Cutter",
+      "aliases": [
+        "Primordial Jade Cutter"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11522",
+      "kind": "weapon",
+      "name": "За пределами кокона",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Samosvist",
+      "route": "Beyond the Chrysalis",
+      "aliases": [
+        "Beyond the Chrysalis"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:330004",
+      "kind": "weapon",
+      "name": "Звёздный свет Фюлькира: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_MorphFylkir_Great_Wind",
+      "route": "Starlight of Fylkir - Sublimation",
+      "aliases": [
+        "Starlight of Fylkir - Sublimation"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14525",
+      "kind": "weapon",
+      "name": "Звёздный указ",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Chernaya",
+      "route": "Starsealed Edict",
+      "aliases": [
+        "Starsealed Edict"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14515",
+      "kind": "weapon",
+      "name": "Звонкий клич журавля",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_MountainGale",
+      "route": "Crane's Echoing Call",
+      "aliases": [
+        "Crane's Echoing Call"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14520",
+      "kind": "weapon",
+      "name": "Зеркало прядильщицы ночи",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_MenulisRing",
+      "route": "Nightweaver's Looking Glass",
+      "aliases": [
+        "Nightweaver's Looking Glass"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15516",
+      "kind": "weapon",
+      "name": "Золотая клятва льда",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Alkonost",
+      "route": "Golden Frostbound Oath",
+      "aliases": [
+        "Golden Frostbound Oath"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:310004",
+      "kind": "weapon",
+      "name": "Золотая немийская ветвь: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_MorphNemorensis_Great_Wind",
+      "route": "Golden Bough of Nemorensis - Sublimation",
+      "aliases": [
+        "Golden Bough of Nemorensis - Sublimation"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14509",
+      "kind": "weapon",
+      "name": "Истина кагура",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Narukami",
+      "route": "Kagura's Verity",
+      "aliases": [
+        "Kagura's Verity"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14513",
+      "kind": "weapon",
+      "name": "Казначейский надзор",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Wheatley",
+      "route": "Cashflow Supervision",
+      "aliases": [
+        "Cashflow Supervision"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11521",
+      "kind": "weapon",
+      "name": "Клинок озарения",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_WeaponQuestSnezhnaya",
+      "route": "Exaiphanes Blade",
+      "aliases": [
+        "Exaiphanes Blade"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12513",
+      "kind": "weapon",
+      "name": "Клык Горного короля",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_EmeraldSword",
+      "route": "Fang of the Mountain King",
+      "aliases": [
+        "Fang of the Mountain King"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11511",
+      "kind": "weapon",
+      "name": "Ключ Хадж-нисут",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Deshret",
+      "route": "Key of Khaj-Nisut",
+      "aliases": [
+        "Key of Khaj-Nisut"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11503",
+      "kind": "weapon",
+      "name": "Клятва свободы",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Widsith",
+      "route": "Freedom-Sworn",
+      "aliases": [
+        "Freedom-Sworn"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12510",
+      "kind": "weapon",
+      "name": "Краснорогий камнеруб",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_Itadorimaru",
+      "route": "Redhorn Stonethresher",
+      "aliases": [
+        "Redhorn Stonethresher"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11504",
+      "kind": "weapon",
+      "name": "Кромсатель пиков",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Kunwu",
+      "route": "Summit Shaper",
+      "aliases": [
+        "Summit Shaper"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:330002",
+      "kind": "weapon",
+      "name": "Крушитель луны: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_MorphSpinifer_Great_Wind",
+      "route": "Shattered Moon - Sublimation",
+      "aliases": [
+        "Shattered Moon - Sublimation"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:11517",
+      "kind": "weapon",
+      "name": "Лазурное сияние",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_OuterSword",
+      "route": "Azurelight",
+      "aliases": [
+        "Azurelight"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14516",
+      "kind": "weapon",
+      "name": "Лови волну",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_MechaPufferfish",
+      "route": "Surf's Up",
+      "aliases": [
+        "Surf's Up"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15502",
+      "kind": "weapon",
+      "name": "Лук Амос",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Amos",
+      "route": "Amos' Bow",
+      "aliases": [
+        "Amos' Bow"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:12511",
+      "kind": "weapon",
+      "name": "Маяк тростникового моря",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_Deshret",
+      "route": "Beacon of the Reed Sea",
+      "aliases": [
+        "Beacon of the Reed Sea"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11501",
+      "kind": "weapon",
+      "name": "Меч Сокола",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Falcon",
+      "route": "Aquila Favonia",
+      "aliases": [
+        "Aquila Favonia"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14502",
+      "kind": "weapon",
+      "name": "Молитва святым ветрам",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Fourwinds",
+      "route": "Lost Prayer to the Sacred Winds",
+      "aliases": [
+        "Lost Prayer to the Sacred Winds"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11520",
+      "kind": "weapon",
+      "name": "Морозное перо белого озера",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Swanlake",
+      "route": "Whitelake Frostfeather",
+      "aliases": [
+        "Whitelake Frostfeather"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13502",
+      "kind": "weapon",
+      "name": "Небесная ось",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Dvalin",
+      "route": "Skyward Spine",
+      "aliases": [
+        "Skyward Spine"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:12501",
+      "kind": "weapon",
+      "name": "Небесное величие",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_Dvalin",
+      "route": "Skyward Pride",
+      "aliases": [
+        "Skyward Pride"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:15501",
+      "kind": "weapon",
+      "name": "Небесное крыло",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Dvalin",
+      "route": "Skyward Harp",
+      "aliases": [
+        "Skyward Harp"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:14501",
+      "kind": "weapon",
+      "name": "Небесный атлас",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Dvalin",
+      "route": "Skyward Atlas",
+      "aliases": [
+        "Skyward Atlas"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11502",
+      "kind": "weapon",
+      "name": "Небесный меч",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Dvalin",
+      "route": "Skyward Blade",
+      "aliases": [
+        "Skyward Blade"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12504",
+      "kind": "weapon",
+      "name": "Некованый",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_Kunwu",
+      "route": "The Unforged",
+      "aliases": [
+        "The Unforged"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:13505",
+      "kind": "weapon",
+      "name": "Нефритовый коршун",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Morax",
+      "route": "Primordial Jade Winged-Spear",
+      "aliases": [
+        "Primordial Jade Winged-Spear"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14514",
+      "kind": "weapon",
+      "name": "Обряд вечного течения",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Iudex",
+      "route": "Tome of the Eternal Flow",
+      "aliases": [
+        "Tome of the Eternal Flow"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14524",
+      "kind": "weapon",
+      "name": "Ода водоворота",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Bludnye",
+      "route": "Hymn of the Maelstrom",
+      "aliases": [
+        "Hymn of the Maelstrom"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:13516",
+      "kind": "weapon",
+      "name": "Окровавленные руины",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_TummaLyhty",
+      "route": "Bloodsoaked Ruins",
+      "aliases": [
+        "Bloodsoaked Ruins"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:11515",
+      "kind": "weapon",
+      "name": "Отпущение грехов",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Estoc",
+      "route": "Absolution",
+      "aliases": [
+        "Absolution"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:15511",
+      "kind": "weapon",
+      "name": "Охотничья тропа",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Ayus",
+      "route": "Hunter's Path",
+      "aliases": [
+        "Hunter's Path"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13512",
+      "kind": "weapon",
+      "name": "Очертания алой луны",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_BloodMoon",
+      "route": "Crimson Moon's Semblance",
+      "aliases": [
+        "Crimson Moon's Semblance"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14504",
+      "kind": "weapon",
+      "name": "Память о пыли",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Kunwu",
+      "route": "Memory of Dust",
+      "aliases": [
+        "Memory of Dust"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15512",
+      "kind": "weapon",
+      "name": "Первый великий фокус",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Pledge",
+      "route": "The First Great Magic",
+      "aliases": [
+        "The First Great Magic"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:14519",
+      "kind": "weapon",
+      "name": "Переливающиеся чаяния",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_VaresaTransformer",
+      "route": "Vivid Notions",
+      "aliases": [
+        "Vivid Notions"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11516",
+      "kind": "weapon",
+      "name": "Песнь патруля пиков",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_XochitlsTube",
+      "route": "Peak Patrol Song",
+      "aliases": [
+        "Peak Patrol Song"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12503",
+      "kind": "weapon",
+      "name": "Песнь разбитых сосен",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_Widsith",
+      "route": "Song of Broken Pines",
+      "aliases": [
+        "Song of Broken Pines"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:12515",
+      "kind": "weapon",
+      "name": "Подвиг могучего волка",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_EnsisAquilonis",
+      "route": "Gest of the Mighty Wolf",
+      "aliases": [
+        "Gest of the Mighty Wolf"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:310002",
+      "kind": "weapon",
+      "name": "Пожиратель змей: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_MorphVinces_Great_Wind",
+      "route": "Serpent Devourer - Sublimation",
+      "aliases": [
+        "Serpent Devourer - Sublimation"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13504",
+      "kind": "weapon",
+      "name": "Покоритель вихря",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Kunwu",
+      "route": "Vortex Vanquisher",
+      "aliases": [
+        "Vortex Vanquisher"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15507",
+      "kind": "weapon",
+      "name": "Полярная звезда",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Worldbane",
+      "route": "Polar Star",
+      "aliases": [
+        "Polar Star"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13511",
+      "kind": "weapon",
+      "name": "Посох алых песков",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Deshret",
+      "route": "Staff of the Scarlet Sands",
+      "aliases": [
+        "Staff of the Scarlet Sands"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:13501",
+      "kind": "weapon",
+      "name": "Посох Хомы",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Homa",
+      "route": "Staff of Homa",
+      "aliases": [
+        "Staff of Homa"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:350002",
+      "kind": "weapon",
+      "name": "Пронзающий звёзды: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_MorphChrod_Great_Wind",
+      "route": "Starpiercer - Sublimation",
+      "aliases": [
+        "Starpiercer - Sublimation"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13515",
+      "kind": "weapon",
+      "name": "Расколотый ореол",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Perdix",
+      "route": "Fractured Halo",
+      "aliases": [
+        "Fractured Halo"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:11509",
+      "kind": "weapon",
+      "name": "Рассекающий туман",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Narukami",
+      "route": "Mistsplitter Reforged",
+      "aliases": [
+        "Mistsplitter Reforged"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11512",
+      "kind": "weapon",
+      "name": "Свет лиственного разреза",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Ayus",
+      "route": "Light of Foliar Incision",
+      "aliases": [
+        "Light of Foliar Incision"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11519",
+      "kind": "weapon",
+      "name": "Светоносный осколок луны",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_SilverwareSaw",
+      "route": "Lightbearing Moonshard",
+      "aliases": [
+        "Lightbearing Moonshard"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:340002",
+      "kind": "weapon",
+      "name": "Священные путы: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_MorphIlia_Great_Wind",
+      "route": "Hallowed Fetters - Sublimation",
+      "aliases": [
+        "Hallowed Fetters - Sublimation"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15513",
+      "kind": "weapon",
+      "name": "Сердечные струны дождя",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Arcdange",
+      "route": "Silvershower Heartstrings",
+      "aliases": [
+        "Silvershower Heartstrings"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:320004",
+      "kind": "weapon",
+      "name": "Серебряное сияние Градлона: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_MorphGradlon_Great_Wind",
+      "route": "Silver Radiance of Gradlon - Sublimation",
+      "aliases": [
+        "Silver Radiance of Gradlon - Sublimation"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:13514",
+      "kind": "weapon",
+      "name": "Симфонист ароматов",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Trident",
+      "route": "Symphonist of Scents",
+      "aliases": [
+        "Symphonist of Scents"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:13509",
+      "kind": "weapon",
+      "name": "Сияющая жатва",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Narukami",
+      "route": "Engulfing Lightning",
+      "aliases": [
+        "Engulfing Lightning"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14511",
+      "kind": "weapon",
+      "name": "Сновидения тысячи ночей",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Ayus",
+      "route": "A Thousand Floating Dreams",
+      "aliases": [
+        "A Thousand Floating Dreams"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14518",
+      "kind": "weapon",
+      "name": "Сон солнечным утром",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_SakuraFan",
+      "route": "Sunny Morning Sleep-In",
+      "aliases": [
+        "Sunny Morning Sleep-In"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:12514",
+      "kind": "weapon",
+      "name": "Тысяча ослепительных солнц",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_RadianceSword",
+      "route": "A Thousand Blazing Suns",
+      "aliases": [
+        "A Thousand Blazing Suns"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11514",
+      "kind": "weapon",
+      "name": "Ураку мисугири",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Needle",
+      "route": "Uraku Misugiri",
+      "aliases": [
+        "Uraku Misugiri"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13507",
+      "kind": "weapon",
+      "name": "Усмиритель бед",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Santika",
+      "route": "Calamity Queller",
+      "aliases": [
+        "Calamity Queller"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:340004",
+      "kind": "weapon",
+      "name": "Утренняя звезда Шахара: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_MorphShahar_Great_Wind",
+      "route": "Dawnstar of Shahar - Sublimation",
+      "aliases": [
+        "Dawnstar of Shahar - Sublimation"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11510",
+      "kind": "weapon",
+      "name": "Харан гэппаку фуцу",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Sword_Amenoma",
+      "route": "Haran Geppaku Futsu",
+      "aliases": [
+        "Haran Geppaku Futsu"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:15515",
+      "kind": "weapon",
+      "name": "Хроники рассвета",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Arianna",
+      "route": "The Daybreak Chronicles",
+      "aliases": [
+        "The Daybreak Chronicles"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:12516",
+      "kind": "weapon",
+      "name": "Чайная ложка трансцендентности",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_CrystallineSword",
+      "route": "A Teaspoon of Transcendence",
+      "aliases": [
+        "A Teaspoon of Transcendence"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:14521",
+      "kind": "weapon",
+      "name": "Шкатулка истин",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Catalyst_Sistrum",
+      "route": "Reliquary of Truth",
+      "aliases": [
+        "Reliquary of Truth"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:13513",
+      "kind": "weapon",
+      "name": "Элегия Люмидус",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Pole_Muguet",
+      "route": "Lumidouce Elegy",
+      "aliases": [
+        "Lumidouce Elegy"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15503",
+      "kind": "weapon",
+      "name": "Элегия погибели",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_Widsith",
+      "route": "Elegy for the End",
+      "aliases": [
+        "Elegy for the End"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:350004",
+      "kind": "weapon",
+      "name": "Я Юй: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Bow_MorphYayu_Great_Wind",
+      "route": "Yayu - Sublimation",
+      "aliases": [
+        "Yayu - Sublimation"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:320002",
+      "kind": "weapon",
+      "name": "Яростный шторм: Истинное воплощение",
+      "rank": 5,
+      "icon": "UI_EquipIcon_Claymore_MorphGravitas_Great_Wind",
+      "route": "Ardent Storm - Sublimation",
+      "aliases": [
+        "Ardent Storm - Sublimation"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000121",
+      "kind": "character",
+      "name": "Айно",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Aino",
+      "route": "Aino",
+      "aliases": [
+        "Aino"
+      ],
+      "element": "Water",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000148",
+      "kind": "character",
+      "name": "Алёша",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Alyosha",
+      "route": "Alyosha",
+      "aliases": [
+        "Alyosha"
+      ],
+      "element": "Electric",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000014",
+      "kind": "character",
+      "name": "Барбара",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Barbara",
+      "route": "Barbara",
+      "aliases": [
+        "Barbara"
+      ],
+      "element": "Water",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000032",
+      "kind": "character",
+      "name": "Беннет",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Bennett",
+      "route": "Bennett",
+      "aliases": [
+        "Bennett"
+      ],
+      "element": "Fire",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000024",
+      "kind": "character",
+      "name": "Бэй Доу",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Beidou",
+      "route": "Beidou",
+      "aliases": [
+        "Beidou"
+      ],
+      "element": "Electric",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000137",
+      "kind": "character",
+      "name": "Валерий",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Valeriy",
+      "route": "Valeriy",
+      "aliases": [
+        "Valeriy"
+      ],
+      "element": "Electric",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000055",
+      "kind": "character",
+      "name": "Горо",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Gorou",
+      "route": "Gorou",
+      "aliases": [
+        "Gorou"
+      ],
+      "element": "Rock",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000115",
+      "kind": "character",
+      "name": "Далия",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Dahlia",
+      "route": "Dahlia",
+      "aliases": [
+        "Dahlia"
+      ],
+      "element": "Water",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000039",
+      "kind": "character",
+      "name": "Диона",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Diona",
+      "route": "Diona",
+      "aliases": [
+        "Diona"
+      ],
+      "element": "Ice",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000068",
+      "kind": "character",
+      "name": "Дори",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Dori",
+      "route": "Dori",
+      "aliases": [
+        "Dori"
+      ],
+      "element": "Electric",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000110",
+      "kind": "character",
+      "name": "Иансан",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Iansan",
+      "route": "Iansan",
+      "aliases": [
+        "Iansan"
+      ],
+      "element": "Electric",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000127",
+      "kind": "character",
+      "name": "Иллуги",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Illuga",
+      "route": "Illuga",
+      "aliases": [
+        "Illuga"
+      ],
+      "element": "Rock",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000113",
+      "kind": "character",
+      "name": "Ифа",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Ifa",
+      "route": "Ifa",
+      "aliases": [
+        "Ifa"
+      ],
+      "element": "Wind",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000092",
+      "kind": "character",
+      "name": "Ка Мин",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Gaming",
+      "route": "Gaming",
+      "aliases": [
+        "Gaming"
+      ],
+      "element": "Fire",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000081",
+      "kind": "character",
+      "name": "Кавех",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Kaveh",
+      "route": "Kaveh",
+      "aliases": [
+        "Kaveh"
+      ],
+      "element": "Grass",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000072",
+      "kind": "character",
+      "name": "Кандакия",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Candace",
+      "route": "Candace",
+      "aliases": [
+        "Candace"
+      ],
+      "element": "Water",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000100",
+      "kind": "character",
+      "name": "Качина",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Kachina",
+      "route": "Kachina",
+      "aliases": [
+        "Kachina"
+      ],
+      "element": "Rock",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000061",
+      "kind": "character",
+      "name": "Кирара",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Momoka",
+      "route": "Kirara",
+      "aliases": [
+        "Kirara"
+      ],
+      "element": "Grass",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000067",
+      "kind": "character",
+      "name": "Коллеи",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Collei",
+      "route": "Collei",
+      "aliases": [
+        "Collei"
+      ],
+      "element": "Grass",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000015",
+      "kind": "character",
+      "name": "Кэйа",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Kaeya",
+      "route": "Kaeya",
+      "aliases": [
+        "Kaeya"
+      ],
+      "element": "Ice",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000074",
+      "kind": "character",
+      "name": "Лайла",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Layla",
+      "route": "Layla",
+      "aliases": [
+        "Layla"
+      ],
+      "element": "Ice",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000108",
+      "kind": "character",
+      "name": "Лань Янь",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Lanyan",
+      "route": "Lan Yan",
+      "aliases": [
+        "Lan Yan"
+      ],
+      "element": "Wind",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000006",
+      "kind": "character",
+      "name": "Лиза",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Lisa",
+      "route": "Lisa",
+      "aliases": [
+        "Lisa"
+      ],
+      "element": "Electric",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000083",
+      "kind": "character",
+      "name": "Линетт",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Linette",
+      "route": "Lynette",
+      "aliases": [
+        "Lynette"
+      ],
+      "element": "Wind",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000080",
+      "kind": "character",
+      "name": "Мика",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Mika",
+      "route": "Mika",
+      "aliases": [
+        "Mika"
+      ],
+      "element": "Ice",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000027",
+      "kind": "character",
+      "name": "Нин Гуан",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Ningguang",
+      "route": "Ningguang",
+      "aliases": [
+        "Ningguang"
+      ],
+      "element": "Rock",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000034",
+      "kind": "character",
+      "name": "Ноэлль",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Noel",
+      "route": "Noelle",
+      "aliases": [
+        "Noelle"
+      ],
+      "element": "Rock",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000105",
+      "kind": "character",
+      "name": "Оророн",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Olorun",
+      "route": "Ororon",
+      "aliases": [
+        "Ororon"
+      ],
+      "element": "Electric",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000132",
+      "kind": "character",
+      "name": "Прюн",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Prune",
+      "route": "Prune",
+      "aliases": [
+        "Prune"
+      ],
+      "element": "Wind",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000045",
+      "kind": "character",
+      "name": "Розария",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Rosaria",
+      "route": "Rosaria",
+      "aliases": [
+        "Rosaria"
+      ],
+      "element": "Ice",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000020",
+      "kind": "character",
+      "name": "Рэйзор",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Razor",
+      "route": "Razor",
+      "aliases": [
+        "Razor"
+      ],
+      "element": "Electric",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000056",
+      "kind": "character",
+      "name": "Сара",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Sara",
+      "route": "Kujou Sara",
+      "aliases": [
+        "Кудзё Сара",
+        "Kujou Sara"
+      ],
+      "element": "Electric",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000043",
+      "kind": "character",
+      "name": "Сахароза",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Sucrose",
+      "route": "Sucrose",
+      "aliases": [
+        "Sucrose"
+      ],
+      "element": "Wind",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000053",
+      "kind": "character",
+      "name": "Саю",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Sayu",
+      "route": "Sayu",
+      "aliases": [
+        "Sayu"
+      ],
+      "element": "Wind",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000097",
+      "kind": "character",
+      "name": "Сетос",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Sethos",
+      "route": "Sethos",
+      "aliases": [
+        "Sethos"
+      ],
+      "element": "Electric",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000025",
+      "kind": "character",
+      "name": "Син Цю",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Xingqiu",
+      "route": "Xingqiu",
+      "aliases": [
+        "Xingqiu"
+      ],
+      "element": "Water",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000065",
+      "kind": "character",
+      "name": "Синобу",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Shinobu",
+      "route": "Kuki Shinobu",
+      "aliases": [
+        "Куки Синобу",
+        "Kuki Shinobu"
+      ],
+      "element": "Electric",
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "avatar:10000044",
+      "kind": "character",
+      "name": "Синь Янь",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Xinyan",
+      "route": "Xinyan",
+      "aliases": [
+        "Xinyan"
+      ],
+      "element": "Fire",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000023",
+      "kind": "character",
+      "name": "Сян Лин",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Xiangling",
+      "route": "Xiangling",
+      "aliases": [
+        "Xiangling"
+      ],
+      "element": "Fire",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000050",
+      "kind": "character",
+      "name": "Тома",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Tohma",
+      "route": "Thoma",
+      "aliases": [
+        "Thoma"
+      ],
+      "element": "Fire",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000076",
+      "kind": "character",
+      "name": "Фарузан",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Faruzan",
+      "route": "Faruzan",
+      "aliases": [
+        "Faruzan"
+      ],
+      "element": "Wind",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000031",
+      "kind": "character",
+      "name": "Фишль",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Fischl",
+      "route": "Fischl",
+      "aliases": [
+        "Fischl"
+      ],
+      "element": "Electric",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000085",
+      "kind": "character",
+      "name": "Фремине",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Freminet",
+      "route": "Freminet",
+      "aliases": [
+        "Freminet"
+      ],
+      "element": "Ice",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000059",
+      "kind": "character",
+      "name": "Хэйдзо",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Heizo",
+      "route": "Shikanoin Heizou",
+      "aliases": [
+        "Сиканоин Хэйдзо",
+        "Shikanoin Heizou"
+      ],
+      "element": "Wind",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000036",
+      "kind": "character",
+      "name": "Чун Юнь",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Chongyun",
+      "route": "Chongyun",
+      "aliases": [
+        "Chongyun"
+      ],
+      "element": "Ice",
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "avatar:10000088",
+      "kind": "character",
+      "name": "Шарлотта",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Charlotte",
+      "route": "Charlotte",
+      "aliases": [
+        "Charlotte"
+      ],
+      "element": "Ice",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000090",
+      "kind": "character",
+      "name": "Шеврёз",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Chevreuse",
+      "route": "Chevreuse",
+      "aliases": [
+        "Chevreuse"
+      ],
+      "element": "Fire",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000021",
+      "kind": "character",
+      "name": "Эмбер",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Ambor",
+      "route": "Amber",
+      "aliases": [
+        "Amber"
+      ],
+      "element": "Fire",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000064",
+      "kind": "character",
+      "name": "Юнь Цзинь",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Yunjin",
+      "route": "Yun Jin",
+      "aliases": [
+        "Yun Jin"
+      ],
+      "element": "Rock",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "avatar:10000124",
+      "kind": "character",
+      "name": "Ягода",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Jahoda",
+      "route": "Jahoda",
+      "aliases": [
+        "Jahoda"
+      ],
+      "element": "Wind",
+      "weaponType": "Лук"
+    },
+    {
+      "id": "avatar:10000048",
+      "kind": "character",
+      "name": "Янь Фэй",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Feiyan",
+      "route": "Yanfei",
+      "aliases": [
+        "Yanfei"
+      ],
+      "element": "Fire",
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "avatar:10000077",
+      "kind": "character",
+      "name": "Яо Яо",
+      "rank": 4,
+      "icon": "UI_AvatarIcon_Yaoyao",
+      "route": "Yaoyao",
+      "aliases": [
+        "Yaoyao"
+      ],
+      "element": "Grass",
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:12426",
+      "kind": "weapon",
+      "name": "«Магический супермеч высшего владыки»",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Champion",
+      "route": "\"Ultimate Overlord's Mega Magic Sword\"",
+      "aliases": [
+        "\"Ultimate Overlord's Mega Magic Sword\""
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:13415",
+      "kind": "weapon",
+      "name": "«Улов»",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Mori",
+      "route": "\"The Catch\"",
+      "aliases": [
+        "\"The Catch\""
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:12415",
+      "kind": "weapon",
+      "name": "Аквамарин Махайры",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Pleroma",
+      "route": "Makhaira Aquamarine",
+      "aliases": [
+        "Makhaira Aquamarine"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:12416",
+      "kind": "weapon",
+      "name": "Акуомару",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Maria",
+      "route": "Akuoumaru",
+      "aliases": [
+        "Akuoumaru"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11414",
+      "kind": "weapon",
+      "name": "Амэнома Кагэути",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Bakufu",
+      "route": "Amenoma Kageuchi",
+      "aliases": [
+        "Amenoma Kageuchi"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13424",
+      "kind": "weapon",
+      "name": "Баллада фьордов",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Shanty",
+      "route": "Ballad of the Fjords",
+      "aliases": [
+        "Ballad of the Fjords"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:11432",
+      "kind": "weapon",
+      "name": "Бедствие Эшу",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_SacrificialNgombe",
+      "route": "Calamity of Eshu",
+      "aliases": [
+        "Calamity of Eshu"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12407",
+      "kind": "weapon",
+      "name": "Белая тень",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Exotic",
+      "route": "Whiteblind",
+      "aliases": [
+        "Whiteblind"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:15402",
+      "kind": "weapon",
+      "name": "Бесструнный",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Troupe",
+      "route": "The Stringless",
+      "aliases": [
+        "The Stringless"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:12412",
+      "kind": "weapon",
+      "name": "Благодатный владыка вод",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_MillenniaTuna",
+      "route": "Luxurious Sea-Lord",
+      "aliases": [
+        "Luxurious Sea-Lord"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:15401",
+      "kind": "weapon",
+      "name": "Боевой лук Фавония",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Zephyrus",
+      "route": "Favonius Warbow",
+      "aliases": [
+        "Favonius Warbow"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13427",
+      "kind": "weapon",
+      "name": "Бур рудоискателя",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Mechanic",
+      "route": "Prospector's Drill",
+      "aliases": [
+        "Prospector's Drill"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15412",
+      "kind": "weapon",
+      "name": "Вальс Нирваны Ночи",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Nachtblind",
+      "route": "Mitternachts Waltz",
+      "aliases": [
+        "Mitternachts Waltz"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11427",
+      "kind": "weapon",
+      "name": "Верфь",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Mechanic",
+      "route": "The Dockhand's Assistant",
+      "aliases": [
+        "The Dockhand's Assistant"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14410",
+      "kind": "weapon",
+      "name": "Вино и песни",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Outlaw",
+      "route": "Wine and Song",
+      "aliases": [
+        "Wine and Song"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14430",
+      "kind": "weapon",
+      "name": "Вихрь на волнах",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Umpakati",
+      "route": "Waveriding Whirl",
+      "aliases": [
+        "Waveriding Whirl"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11424",
+      "kind": "weapon",
+      "name": "Волчий клык",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Boreas",
+      "route": "Wolf-Fang",
+      "aliases": [
+        "Wolf-Fang"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11410",
+      "kind": "weapon",
+      "name": "Вспышка во тьме",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Outlaw",
+      "route": "The Alley Flash",
+      "aliases": [
+        "The Alley Flash"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12432",
+      "kind": "weapon",
+      "name": "Выкованное пламенем озарение",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Polilith",
+      "route": "Flame-Forged Insight",
+      "aliases": [
+        "Flame-Forged Insight"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:15426",
+      "kind": "weapon",
+      "name": "Выкованный из облаков",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Ultimatum",
+      "route": "Cloudforged",
+      "aliases": [
+        "Cloudforged"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:15411",
+      "kind": "weapon",
+      "name": "Гаснущие сумерки",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Fallensun",
+      "route": "Fading Twilight",
+      "aliases": [
+        "Fading Twilight"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:12424",
+      "kind": "weapon",
+      "name": "Говорящая палица",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_BeastTamer",
+      "route": "Talking Stick",
+      "aliases": [
+        "Talking Stick"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11425",
+      "kind": "weapon",
+      "name": "Грандиозный финал глубин",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Vorpal",
+      "route": "Finale of the Deep",
+      "aliases": [
+        "Finale of the Deep"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13401",
+      "kind": "weapon",
+      "name": "Гроза драконов",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Stardust",
+      "route": "Dragon's Bane",
+      "aliases": [
+        "Dragon's Bane"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15427",
+      "kind": "weapon",
+      "name": "Дальномер",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Mechanic",
+      "route": "Range Gauge",
+      "aliases": [
+        "Range Gauge"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:12401",
+      "kind": "weapon",
+      "name": "Двуручный меч Фавония",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Zephyrus",
+      "route": "Favonius Greatsword",
+      "aliases": [
+        "Favonius Greatsword"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11417",
+      "kind": "weapon",
+      "name": "Деревянный клинок",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Arakalari",
+      "route": "Sapwood Blade",
+      "aliases": [
+        "Sapwood Blade"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13426",
+      "kind": "weapon",
+      "name": "Диалог пустынных мудрецов",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Caduceus",
+      "route": "Dialogues of the Desert Sages",
+      "aliases": [
+        "Dialogues of the Desert Sages"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:12405",
+      "kind": "weapon",
+      "name": "Дождерез",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Perdue",
+      "route": "Rainslasher",
+      "aliases": [
+        "Rainslasher"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11405",
+      "kind": "weapon",
+      "name": "Драконий рык",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Rockkiller",
+      "route": "Lion's Roar",
+      "aliases": [
+        "Lion's Roar"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14424",
+      "kind": "weapon",
+      "name": "Жертвенный нефрит",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Yue",
+      "route": "Sacrificial Jade",
+      "aliases": [
+        "Sacrificial Jade"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15436",
+      "kind": "weapon",
+      "name": "Завет льда и снега",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_GlintstoneBow",
+      "route": "Covenant of Frost and Snow",
+      "aliases": [
+        "Covenant of Frost and Snow"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:12411",
+      "kind": "weapon",
+      "name": "Заснеженное звёздное серебро",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Dragonfell",
+      "route": "Snow-Tombed Starsilver",
+      "aliases": [
+        "Snow-Tombed Starsilver"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:14437",
+      "kind": "weapon",
+      "name": "Застывшее сердце зимы",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_FrostScepter",
+      "route": "Winter's Heavy Heart",
+      "aliases": [
+        "Winter's Heavy Heart"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:330003",
+      "kind": "weapon",
+      "name": "Звёздный свет Фюлькира",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_MorphFylkir_Wind",
+      "route": "Starlight of Fylkir",
+      "aliases": [
+        "Starlight of Fylkir"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15409",
+      "kind": "weapon",
+      "name": "Зелёный лук",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Viridescent",
+      "route": "The Viridescent Hunt",
+      "aliases": [
+        "The Viridescent Hunt"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11433",
+      "kind": "weapon",
+      "name": "Зов безмятежности",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Ilmarinen",
+      "route": "Serenity's Call",
+      "aliases": [
+        "Serenity's Call"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:310003",
+      "kind": "weapon",
+      "name": "Золотая немийская ветвь",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_MorphNemorensis_Wind",
+      "route": "Golden Bough of Nemorensis",
+      "aliases": [
+        "Golden Bough of Nemorensis"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14435",
+      "kind": "weapon",
+      "name": "Игры королей",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_SandMemoria",
+      "route": "Clash of Kings",
+      "aliases": [
+        "Clash of Kings"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:380001",
+      "kind": "weapon",
+      "name": "Иллюзорный дар: Звёздное знамение",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Kristall",
+      "route": "Phantasmal Gift: Star Omen",
+      "aliases": [
+        "Phantasmal Gift: Star Omen"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15418",
+      "kind": "weapon",
+      "name": "Иссушитель",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Fin",
+      "route": "End of the Line",
+      "aliases": [
+        "End of the Line"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:14413",
+      "kind": "weapon",
+      "name": "Истории Додоко",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Ludiharpastum",
+      "route": "Dodoco Tales",
+      "aliases": [
+        "Dodoco Tales"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11436",
+      "kind": "weapon",
+      "name": "Источник пламени",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_GlintstoneSword",
+      "route": "Emberwell",
+      "aliases": [
+        "Emberwell"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11416",
+      "kind": "weapon",
+      "name": "Кагоцурубэ Иссин",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Youtou",
+      "route": "Kagotsurube Isshin",
+      "aliases": [
+        "Kagotsurube Isshin"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:15432",
+      "kind": "weapon",
+      "name": "Каденция одиночества",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Stinger",
+      "route": "Sequence of Solitude",
+      "aliases": [
+        "Sequence of Solitude"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13406",
+      "kind": "weapon",
+      "name": "Каменное копьё",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Lapis",
+      "route": "Lithic Spear",
+      "aliases": [
+        "Lithic Spear"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:12410",
+      "kind": "weapon",
+      "name": "Каменный меч",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Lapis",
+      "route": "Lithic Blade",
+      "aliases": [
+        "Lithic Blade"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:12414",
+      "kind": "weapon",
+      "name": "Кацурагикири Нагамаса",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Bakufu",
+      "route": "Katsuragikiri Nagamasa",
+      "aliases": [
+        "Katsuragikiri Nagamasa"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11415",
+      "kind": "weapon",
+      "name": "Киноварное веретено",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Opus",
+      "route": "Cinnabar Spindle",
+      "aliases": [
+        "Cinnabar Spindle"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12436",
+      "kind": "weapon",
+      "name": "Клинок искупления",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_GlintstoneClaymore",
+      "route": "Blade of Atonement",
+      "aliases": [
+        "Blade of Atonement"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:15419",
+      "kind": "weapon",
+      "name": "Клюв ибиса",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Ibis",
+      "route": "Ibis Piercer",
+      "aliases": [
+        "Ibis Piercer"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:14401",
+      "kind": "weapon",
+      "name": "Кодекс Фавония",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Zephyrus",
+      "route": "Favonius Codex",
+      "aliases": [
+        "Favonius Codex"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14414",
+      "kind": "weapon",
+      "name": "Кольцо Хакусин",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Bakufu",
+      "route": "Hakushin Ring",
+      "aliases": [
+        "Hakushin Ring"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14431",
+      "kind": "weapon",
+      "name": "Кольцо Яшче",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Isikhulu",
+      "route": "Ring of Yaxche",
+      "aliases": [
+        "Ring of Yaxche"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:13409",
+      "kind": "weapon",
+      "name": "Копьё Драконьего хребта",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Everfrost",
+      "route": "Dragonspine Spear",
+      "aliases": [
+        "Dragonspine Spear"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:13419",
+      "kind": "weapon",
+      "name": "Копьё послания ветров",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Windvane",
+      "route": "Missive Windspear",
+      "aliases": [
+        "Missive Windspear"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:13407",
+      "kind": "weapon",
+      "name": "Копьё Фавония",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Zephyrus",
+      "route": "Favonius Lance",
+      "aliases": [
+        "Favonius Lance"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14404",
+      "kind": "weapon",
+      "name": "Королевский гримуар",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Theocrat",
+      "route": "Royal Grimoire",
+      "aliases": [
+        "Royal Grimoire"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:12404",
+      "kind": "weapon",
+      "name": "Королевский двуручный меч",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Theocrat",
+      "route": "Royal Greatsword",
+      "aliases": [
+        "Royal Greatsword"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:15404",
+      "kind": "weapon",
+      "name": "Королевский лук",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Theocrat",
+      "route": "Royal Bow",
+      "aliases": [
+        "Royal Bow"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13408",
+      "kind": "weapon",
+      "name": "Королевское копьё",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Theocrat",
+      "route": "Royal Spear",
+      "aliases": [
+        "Royal Spear"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:11430",
+      "kind": "weapon",
+      "name": "Крепкая кость",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Umpakati",
+      "route": "Sturdy Bone",
+      "aliases": [
+        "Sturdy Bone"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13430",
+      "kind": "weapon",
+      "name": "Крепящий горы шип",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Umpakati",
+      "route": "Mountain-Bracing Bolt",
+      "aliases": [
+        "Mountain-Bracing Bolt"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:13414",
+      "kind": "weapon",
+      "name": "Крест-копьё Китаин",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Bakufu",
+      "route": "Kitain Cross Spear",
+      "aliases": [
+        "Kitain Cross Spear"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:330001",
+      "kind": "weapon",
+      "name": "Крушитель луны",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_MorphSpinifer_Wind",
+      "route": "Shattered Moon",
+      "aliases": [
+        "Shattered Moon"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15433",
+      "kind": "weapon",
+      "name": "Крюк силка",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Ilmarinen",
+      "route": "Snare Hook",
+      "aliases": [
+        "Snare Hook"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:380003",
+      "kind": "weapon",
+      "name": "Ледяная свежесть в разгар летнего зноя!",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Icecream",
+      "route": "A Touch of Frost in Scorching Summer!",
+      "aliases": [
+        "A Touch of Frost in Scorching Summer!"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13433",
+      "kind": "weapon",
+      "name": "Лопата старателя",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Ilmarinen",
+      "route": "Prospector's Shovel",
+      "aliases": [
+        "Prospector's Shovel"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15416",
+      "kind": "weapon",
+      "name": "Луна Моун",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Maria",
+      "route": "Mouun's Moon",
+      "aliases": [
+        "Mouun's Moon"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11418",
+      "kind": "weapon",
+      "name": "Лунное сияние ксифоса",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Pleroma",
+      "route": "Xiphos' Moonlight",
+      "aliases": [
+        "Xiphos' Moonlight"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14432",
+      "kind": "weapon",
+      "name": "Лютня ткача света",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_SeeliesLute",
+      "route": "Etherlight Spindlelute",
+      "aliases": [
+        "Etherlight Spindlelute"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:12433",
+      "kind": "weapon",
+      "name": "Мастер-ключ",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Ilmarinen",
+      "route": "Master Key",
+      "aliases": [
+        "Master Key"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:15425",
+      "kind": "weapon",
+      "name": "Мелодия покоя",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Vorpal",
+      "route": "Song of Stillness",
+      "aliases": [
+        "Song of Stillness"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11404",
+      "kind": "weapon",
+      "name": "Меч аристократов",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Theocrat",
+      "route": "Royal Longsword",
+      "aliases": [
+        "Royal Longsword"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12409",
+      "kind": "weapon",
+      "name": "Меч драконьей кости",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Kione",
+      "route": "Serpent Spine",
+      "aliases": [
+        "Serpent Spine"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11428",
+      "kind": "weapon",
+      "name": "Меч Нарциссенкрейца",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Purewill",
+      "route": "Sword of Narzissenkreuz",
+      "aliases": [
+        "Sword of Narzissenkreuz"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11412",
+      "kind": "weapon",
+      "name": "Меч нисхождения",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Psalmus",
+      "route": "Sword of Descension",
+      "aliases": [
+        "Sword of Descension"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11401",
+      "kind": "weapon",
+      "name": "Меч Фавония",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Zephyrus",
+      "route": "Favonius Sword",
+      "aliases": [
+        "Favonius Sword"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12402",
+      "kind": "weapon",
+      "name": "Меч-колокол",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Troupe",
+      "route": "The Bell",
+      "aliases": [
+        "The Bell"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11402",
+      "kind": "weapon",
+      "name": "Меч-флейта",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Troupe",
+      "route": "The Flute",
+      "aliases": [
+        "The Flute"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:13435",
+      "kind": "weapon",
+      "name": "Морозное дыхание",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_FaesCrystalle",
+      "route": "Frostbreath",
+      "aliases": [
+        "Frostbreath"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14407",
+      "kind": "weapon",
+      "name": "Морской атлас",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Exotic",
+      "route": "Mappa Mare",
+      "aliases": [
+        "Mappa Mare"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15437",
+      "kind": "weapon",
+      "name": "Напевы нежного ветра",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Windtalker",
+      "route": "Breezeborne Refrain",
+      "aliases": [
+        "Breezeborne Refrain"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:15424",
+      "kind": "weapon",
+      "name": "Наследник слепящего солнца",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Gurabad",
+      "route": "Scion of the Blazing Sun",
+      "aliases": [
+        "Scion of the Blazing Sun"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:390001",
+      "kind": "weapon",
+      "name": "Несокрушимый: Дюрандаль",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_VarkaTunkeldegen",
+      "route": "Unbreakable: Durandarte",
+      "aliases": [
+        "Unbreakable: Durandarte"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11437",
+      "kind": "weapon",
+      "name": "Новая ветвь",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_SpikedStake",
+      "route": "New Bough",
+      "aliases": [
+        "New Bough"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:15413",
+      "kind": "weapon",
+      "name": "Ода анемонии",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Fleurfair",
+      "route": "Windblume Ode",
+      "aliases": [
+        "Windblume Ode"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:14415",
+      "kind": "weapon",
+      "name": "Око клятвы",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Jyanome",
+      "route": "Oathsworn Eye",
+      "aliases": [
+        "Oathsworn Eye"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14409",
+      "kind": "weapon",
+      "name": "Око сознания",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Truelens",
+      "route": "Eye of Perception",
+      "aliases": [
+        "Eye of Perception"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11413",
+      "kind": "weapon",
+      "name": "Осквернённое желание",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Magnum",
+      "route": "Festering Desire",
+      "aliases": [
+        "Festering Desire"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14436",
+      "kind": "weapon",
+      "name": "Отголоски сердца",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_GlintstoneCatalyst",
+      "route": "Echoes of the Heart",
+      "aliases": [
+        "Echoes of the Heart"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15410",
+      "kind": "weapon",
+      "name": "Охотник во тьме",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Outlaw",
+      "route": "Alley Hunter",
+      "aliases": [
+        "Alley Hunter"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:14427",
+      "kind": "weapon",
+      "name": "Пепельный рог",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_ConchSprayer",
+      "route": "Ash-Graven Drinking Horn",
+      "aliases": [
+        "Ash-Graven Drinking Horn"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11426",
+      "kind": "weapon",
+      "name": "Перевозчик Флёв Сандр",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Machination",
+      "route": "Fleuve Cendre Ferryman",
+      "aliases": [
+        "Fleuve Cendre Ferryman"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12427",
+      "kind": "weapon",
+      "name": "Переносная мотопила",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Mechanic",
+      "route": "Portable Power Saw",
+      "aliases": [
+        "Portable Power Saw"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:13436",
+      "kind": "weapon",
+      "name": "Песнь бдения",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_GlintstonePolearm",
+      "route": "Song of the Vigil",
+      "aliases": [
+        "Song of the Vigil"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14426",
+      "kind": "weapon",
+      "name": "Песнь необъятной лазури",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_DandelionPoem",
+      "route": "Ballad of the Boundless Blue",
+      "aliases": [
+        "Ballad of the Boundless Blue"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14402",
+      "kind": "weapon",
+      "name": "Песнь странника",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Troupe",
+      "route": "The Widsith",
+      "aliases": [
+        "The Widsith"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:13403",
+      "kind": "weapon",
+      "name": "Пика полумесяца",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Exotic",
+      "route": "Crescent Pike",
+      "aliases": [
+        "Crescent Pike"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14412",
+      "kind": "weapon",
+      "name": "Плод вечной мерзлоты",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Everfrost",
+      "route": "Frostbearer",
+      "aliases": [
+        "Frostbearer"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:14417",
+      "kind": "weapon",
+      "name": "Плод восполнения",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Arakalari",
+      "route": "Fruit of Fulfillment",
+      "aliases": [
+        "Fruit of Fulfillment"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:12430",
+      "kind": "weapon",
+      "name": "Плодотворный крюк",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Umpakati",
+      "route": "Fruitful Hook",
+      "aliases": [
+        "Fruitful Hook"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:310001",
+      "kind": "weapon",
+      "name": "Пожиратель змей",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_MorphVinces_Wind",
+      "route": "Serpent Devourer",
+      "aliases": [
+        "Serpent Devourer"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:15435",
+      "kind": "weapon",
+      "name": "Поникшая артемизия",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_ShatteredMirror",
+      "route": "Jade Vista",
+      "aliases": [
+        "Jade Vista"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13434",
+      "kind": "weapon",
+      "name": "Посох жертвующей",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Krivule",
+      "route": "Sacrificer's Staff",
+      "aliases": [
+        "Sacrificer's Staff"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15417",
+      "kind": "weapon",
+      "name": "Приближённый короля",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Arakalari",
+      "route": "King's Squire",
+      "aliases": [
+        "King's Squire"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:350001",
+      "kind": "weapon",
+      "name": "Пронзающий звёзды",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_MorphChrod_Wind",
+      "route": "Starpiercer",
+      "aliases": [
+        "Starpiercer"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13417",
+      "kind": "weapon",
+      "name": "Пронзающий луну",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Arakalari",
+      "route": "Moonpiercer",
+      "aliases": [
+        "Moonpiercer"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:12406",
+      "kind": "weapon",
+      "name": "Прототип: Архаичный",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Proto",
+      "route": "Prototype Archaic",
+      "aliases": [
+        "Prototype Archaic"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:13402",
+      "kind": "weapon",
+      "name": "Прототип: Звёздный блеск",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Proto",
+      "route": "Prototype Starglitter",
+      "aliases": [
+        "Prototype Starglitter"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:11406",
+      "kind": "weapon",
+      "name": "Прототип: Злоба",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Proto",
+      "route": "Prototype Rancour",
+      "aliases": [
+        "Prototype Rancour"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:15406",
+      "kind": "weapon",
+      "name": "Прототип: Полумесяц",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Proto",
+      "route": "Prototype Crescent",
+      "aliases": [
+        "Prototype Crescent"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:14406",
+      "kind": "weapon",
+      "name": "Прототип: Янтарь",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Proto",
+      "route": "Prototype Amber",
+      "aliases": [
+        "Prototype Amber"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15431",
+      "kind": "weapon",
+      "name": "Разбивающий цепи",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Isikhulu",
+      "route": "Chain Breaker",
+      "aliases": [
+        "Chain Breaker"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11435",
+      "kind": "weapon",
+      "name": "Расплавленный клинок еретика",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_SerpentTooth",
+      "route": "Heretic's Molten Blade",
+      "aliases": [
+        "Heretic's Molten Blade"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11434",
+      "kind": "weapon",
+      "name": "Рассвет прядильщицы луны",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Miekka",
+      "route": "Moonweaver's Dawn",
+      "aliases": [
+        "Moonweaver's Dawn"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14434",
+      "kind": "weapon",
+      "name": "Рассветный иней",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Ziedas",
+      "route": "Dawning Frost",
+      "aliases": [
+        "Dawning Frost"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:12417",
+      "kind": "weapon",
+      "name": "Регалия леса",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Arakalari",
+      "route": "Forest Regalia",
+      "aliases": [
+        "Forest Regalia"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:13416",
+      "kind": "weapon",
+      "name": "Режущий волны плавник",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Maria",
+      "route": "Wavebreaker's Fin",
+      "aliases": [
+        "Wavebreaker's Fin"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:15405",
+      "kind": "weapon",
+      "name": "Ржавый лук",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Recluse",
+      "route": "Rust",
+      "aliases": [
+        "Rust"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:14425",
+      "kind": "weapon",
+      "name": "Сверкание чистых вод",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Vorpal",
+      "route": "Flowing Purity",
+      "aliases": [
+        "Flowing Purity"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:380002",
+      "kind": "weapon",
+      "name": "Сверхкрутой магический ключ",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_LoliFriend",
+      "route": "Super Awesome Magic Key",
+      "aliases": [
+        "Super Awesome Magic Key"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:340001",
+      "kind": "weapon",
+      "name": "Священные путы",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_MorphIlia_Wind",
+      "route": "Hallowed Fetters",
+      "aliases": [
+        "Hallowed Fetters"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:320003",
+      "kind": "weapon",
+      "name": "Серебряное сияние Градлона",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_MorphGradlon_Wind",
+      "route": "Silver Radiance of Gradlon",
+      "aliases": [
+        "Silver Radiance of Gradlon"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11438",
+      "kind": "weapon",
+      "name": "Серебряный свет",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Fajian",
+      "route": "Silver Light",
+      "aliases": [
+        "Silver Light"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14416",
+      "kind": "weapon",
+      "name": "Скитающаяся звезда",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Pleroma",
+      "route": "Wandering Evenstar",
+      "aliases": [
+        "Wandering Evenstar"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:13431",
+      "kind": "weapon",
+      "name": "След радуги",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Isikhulu",
+      "route": "Footprint of the Rainbow",
+      "aliases": [
+        "Footprint of the Rainbow"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:13405",
+      "kind": "weapon",
+      "name": "Смертельный бой",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Gladiator",
+      "route": "Deathmatch",
+      "aliases": [
+        "Deathmatch"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14405",
+      "kind": "weapon",
+      "name": "Солнечная жемчужина",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Resurrection",
+      "route": "Solar Pearl",
+      "aliases": [
+        "Solar Pearl"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15407",
+      "kind": "weapon",
+      "name": "Составной лук",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Exotic",
+      "route": "Compound Bow",
+      "aliases": [
+        "Compound Bow"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:12431",
+      "kind": "weapon",
+      "name": "Сотрясающий землю",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Isikhulu",
+      "route": "Earth Shaker",
+      "aliases": [
+        "Earth Shaker"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:13425",
+      "kind": "weapon",
+      "name": "Справедливая награда",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Vorpal",
+      "route": "Rightful Reward",
+      "aliases": [
+        "Rightful Reward"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:11407",
+      "kind": "weapon",
+      "name": "Стальное жало",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Exotic",
+      "route": "Iron Sting",
+      "aliases": [
+        "Iron Sting"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:15434",
+      "kind": "weapon",
+      "name": "Струны дождя радужного змея",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_ElegguaBow",
+      "route": "Rainbow Serpent's Rain Bow",
+      "aliases": [
+        "Rainbow Serpent's Rain Bow"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:13432",
+      "kind": "weapon",
+      "name": "Тамаюратэй но оханаси",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Aoandon",
+      "route": "Tamayuratei no Ohanashi",
+      "aliases": [
+        "Tamayuratei no Ohanashi"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:12435",
+      "kind": "weapon",
+      "name": "Творение золотой мелодии",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_EscapeWheel",
+      "route": "Forged by the Golden Melody",
+      "aliases": [
+        "Forged by the Golden Melody"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:12425",
+      "kind": "weapon",
+      "name": "Тень волны",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Vorpal",
+      "route": "Tidal Shadow",
+      "aliases": [
+        "Tidal Shadow"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:11422",
+      "kind": "weapon",
+      "name": "Токабо сигурэ",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Kasabouzu",
+      "route": "Toukabou Shigure",
+      "aliases": [
+        "Toukabou Shigure"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:15430",
+      "kind": "weapon",
+      "name": "Украшенные цветами перья",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Umpakati",
+      "route": "Flower-Wreathed Feathers",
+      "aliases": [
+        "Flower-Wreathed Feathers"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:340003",
+      "kind": "weapon",
+      "name": "Утренняя звезда Шахара",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_MorphShahar_Wind",
+      "route": "Dawnstar of Shahar",
+      "aliases": [
+        "Dawnstar of Shahar"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:11431",
+      "kind": "weapon",
+      "name": "Флейта Эспицаль",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Isikhulu",
+      "route": "Flute of Ezpitzal",
+      "aliases": [
+        "Flute of Ezpitzal"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:14433",
+      "kind": "weapon",
+      "name": "Фонарь чёрной сердцевины",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Ilmarinen",
+      "route": "Blackmarrow Lantern",
+      "aliases": [
+        "Blackmarrow Lantern"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15414",
+      "kind": "weapon",
+      "name": "Хамаюми",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Bakufu",
+      "route": "Hamayumi",
+      "aliases": [
+        "Hamayumi"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:15415",
+      "kind": "weapon",
+      "name": "Хищник",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Predator",
+      "route": "Predator",
+      "aliases": [
+        "Predator"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:12418",
+      "kind": "weapon",
+      "name": "Цветок в латах",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Fleurfair",
+      "route": "Mailed Flower",
+      "aliases": [
+        "Mailed Flower"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:14403",
+      "kind": "weapon",
+      "name": "Церемониальные мемуары",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Fossil",
+      "route": "Sacrificial Fragments",
+      "aliases": [
+        "Sacrificial Fragments"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:12403",
+      "kind": "weapon",
+      "name": "Церемониальный двуручный меч",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Fossil",
+      "route": "Sacrificial Greatsword",
+      "aliases": [
+        "Sacrificial Greatsword"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:15403",
+      "kind": "weapon",
+      "name": "Церемониальный лук",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Fossil",
+      "route": "Sacrificial Bow",
+      "aliases": [
+        "Sacrificial Bow"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11403",
+      "kind": "weapon",
+      "name": "Церемониальный меч",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Fossil",
+      "route": "Sacrificial Sword",
+      "aliases": [
+        "Sacrificial Sword"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:12408",
+      "kind": "weapon",
+      "name": "Черногорская бритва",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_Blackrock",
+      "route": "Blackcliff Slasher",
+      "aliases": [
+        "Blackcliff Slasher"
+      ],
+      "weaponType": "Двуручное"
+    },
+    {
+      "id": "weapon:13404",
+      "kind": "weapon",
+      "name": "Черногорская пика",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Pole_Blackrock",
+      "route": "Blackcliff Pole",
+      "aliases": [
+        "Blackcliff Pole"
+      ],
+      "weaponType": "Древковое"
+    },
+    {
+      "id": "weapon:14408",
+      "kind": "weapon",
+      "name": "Черногорский агат",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Catalyst_Blackrock",
+      "route": "Blackcliff Agate",
+      "aliases": [
+        "Blackcliff Agate"
+      ],
+      "weaponType": "Катализатор"
+    },
+    {
+      "id": "weapon:15408",
+      "kind": "weapon",
+      "name": "Черногорский боевой лук",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_Blackrock",
+      "route": "Blackcliff Warbow",
+      "aliases": [
+        "Blackcliff Warbow"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:11408",
+      "kind": "weapon",
+      "name": "Черногорский длинный меч",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Blackrock",
+      "route": "Blackcliff Longsword",
+      "aliases": [
+        "Blackcliff Longsword"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:11409",
+      "kind": "weapon",
+      "name": "Чёрный меч",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Sword_Bloodstained",
+      "route": "The Black Sword",
+      "aliases": [
+        "The Black Sword"
+      ],
+      "weaponType": "Одноручное"
+    },
+    {
+      "id": "weapon:350003",
+      "kind": "weapon",
+      "name": "Я Юй",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Bow_MorphYayu_Wind",
+      "route": "Yayu",
+      "aliases": [
+        "Yayu"
+      ],
+      "weaponType": "Лук"
+    },
+    {
+      "id": "weapon:320001",
+      "kind": "weapon",
+      "name": "Яростный шторм",
+      "rank": 4,
+      "icon": "UI_EquipIcon_Claymore_MorphGravitas_Wind",
+      "route": "Ardent Storm",
+      "aliases": [
+        "Ardent Storm"
+      ],
+      "weaponType": "Двуручное"
+    }
+  ]
+}
