@@ -55,6 +55,7 @@ import {
   BANNER_ORDER,
   buildCatalogMap,
   buildDemoBanners,
+  cleanupDuplicateCustomItems,
   computeBannerStats,
   createEmptyBannersStore,
   createEmptyCustomCatalog,
@@ -320,12 +321,25 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadNonce]);
 
+  useEffect(() => {
+    if (officialCatalog.length === 0 || customCatalog.customItems.length === 0) return;
+    const { cleanedCustomCatalog, updatedBanners, cleanedCount } = cleanupDuplicateCustomItems(
+      customCatalog,
+      officialCatalog,
+      banners
+    );
+    if (cleanedCount > 0) {
+      setCustomCatalog(cleanedCustomCatalog);
+      setBanners(updatedBanners);
+    }
+  }, [officialCatalog, customCatalog, banners]);
+
   const mergedCatalog = useMemo(() => {
     const list: CatalogItem[] = [];
-    for (const item of customCatalog.customItems) {
+    for (const item of officialCatalog) {
       list.push(applyItemOverrides(item, customCatalog));
     }
-    for (const item of officialCatalog) {
+    for (const item of customCatalog.customItems) {
       list.push(applyItemOverrides(item, customCatalog));
     }
     return list;
@@ -1585,6 +1599,7 @@ export default function App() {
         onClearAll={() => {
           setUndoSnapshot({ label: 'Все данные очищены', banners });
           setBanners(createEmptyBannersStore());
+          setCustomCatalog(createEmptyCustomCatalog());
         }}
         onClose={() => setImportModalOpen(false)}
       />

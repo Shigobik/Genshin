@@ -8,6 +8,7 @@ import type {
   ComputedDropRow,
   CustomCatalogStore,
   DropEvent,
+  ItemOverride,
 } from '../types/wish';
 
 export interface BannerMeta {
@@ -308,19 +309,34 @@ export function findItemMatchByName(
   const norm = normalizeNameKey(queryName);
   if (!norm) return { exact: null, suggestions: [] };
 
+  // 1. Check official items first (not isCustom)
   for (const item of catalog) {
-    if (normalizeNameKey(item.name) === norm) {
+    if (!item.isCustom && normalizeNameKey(item.name) === norm) {
       return { exact: item, suggestions: [item] };
     }
-    if (item.route && normalizeNameKey(item.route) === norm) {
+    if (!item.isCustom && item.route && normalizeNameKey(item.route) === norm) {
       return { exact: item, suggestions: [item] };
     }
-    if (item.aliases?.some((a) => normalizeNameKey(a) === norm)) {
+    if (!item.isCustom && item.aliases?.some((a) => normalizeNameKey(a) === norm)) {
       return { exact: item, suggestions: [item] };
     }
   }
 
-  // Fuzzy similarity via Levenshtein distance for typo correction
+  // 2. Check custom items with uploaded images
+  for (const item of catalog) {
+    if (item.customImage && normalizeNameKey(item.name) === norm) {
+      return { exact: item, suggestions: [item] };
+    }
+  }
+
+  // 3. Fallback to any custom item
+  for (const item of catalog) {
+    if (normalizeNameKey(item.name) === norm) {
+      return { exact: item, suggestions: [item] };
+    }
+  }
+
+  // Fuzzy similarity via Levenshtein distance for typo correction (prefer official items)
   const scored = catalog
     .map((item) => {
       const candidates = [item.name, ...(item.aliases ?? [])];
@@ -333,6 +349,7 @@ export function findItemMatchByName(
           best = Math.min(best, levenshtein(norm, cn));
         }
       }
+      if (item.isCustom) best += 0.5;
       return { item, score: best };
     })
     .filter((x) => x.score <= Math.max(3, Math.floor(norm.length * 0.4)))
@@ -341,6 +358,93 @@ export function findItemMatchByName(
     .map((x) => x.item);
 
   return { exact: null, suggestions: scored };
+}
+
+export function cleanupDuplicateCustomItems(
+  customCatalog: CustomCatalogStore,
+  officialCatalog: CatalogItem[],
+  banners: BannersStore
+): {
+  cleanedCustomCatalog: CustomCatalogStore;
+  updatedBanners: BannersStore;
+  cleanedCount: number;
+} {
+  if (customCatalog.customItems.length === 0 || officialCatalog.length === 0) {
+    return {
+      cleanedCustomCatalog: customCatalog,
+      updatedBanners: banners,
+      cleanedCount: 0,
+    };
+  }
+
+  const officialByName = new Map<string, CatalogItem>();
+  for (const off of officialCatalog) {
+    const k = normalizeNameKey(off.name);
+    if (k && !officialByName.has(k)) {
+      officialByName.set(k, off);
+    }
+  }
+
+  const remappedIds = new Map<string, string>();
+  const keptCustomItems: CatalogItem[] = [];
+
+  for (const item of customCatalog.customItems) {
+    const k = normalizeNameKey(item.name);
+    const matchedOfficial = officialByName.get(k);
+    if (matchedOfficial && !item.customImage) {
+      remappedIds.set(item.id, matchedOfficial.id);
+    } else {
+      keptCustomItems.push(item);
+    }
+  }
+
+  if (remappedIds.size === 0) {
+    return {
+      cleanedCustomCatalog: customCatalog,
+      updatedBanners: banners,
+      cleanedCount: 0,
+    };
+  }
+
+  const keptIconOverrides: Record<string, string> = { ...customCatalog.iconOverrides };
+  const keptItemOverrides: Record<string, ItemOverride> = { ...customCatalog.itemOverrides };
+  for (const dummyId of remappedIds.keys()) {
+    delete keptIconOverrides[dummyId];
+    delete keptItemOverrides[dummyId];
+  }
+
+  const cleanedCustomCatalog: CustomCatalogStore = {
+    ...customCatalog,
+    customItems: keptCustomItems,
+    iconOverrides: keptIconOverrides,
+    itemOverrides: keptItemOverrides,
+  };
+
+  const updatedBanners: BannersStore = { ...banners };
+  for (const bannerId of BANNER_ORDER) {
+    const state = updatedBanners[bannerId];
+    let changed = false;
+    const nextDrops = state.drops.map((drop) => {
+      const targetId = remappedIds.get(drop.itemId);
+      if (targetId) {
+        changed = true;
+        return { ...drop, itemId: targetId };
+      }
+      return drop;
+    });
+    if (changed) {
+      updatedBanners[bannerId] = {
+        ...state,
+        drops: nextDrops,
+      };
+    }
+  }
+
+  return {
+    cleanedCustomCatalog,
+    updatedBanners,
+    cleanedCount: remappedIds.size,
+  };
 }
 
 function levenshtein(a: string, b: string): number {

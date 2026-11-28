@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CatalogItem } from '../types/wish';
 
 interface CatalogIconProps {
@@ -15,6 +15,10 @@ const SIZE_CLASSES: Record<NonNullable<CatalogIconProps['size']>, string> = {
 
 export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
   const [sourceStage, setSourceStage] = useState<number>(0);
+
+  useEffect(() => {
+    setSourceStage(0);
+  }, [item.icon, item.customImage]);
 
   const localSrc = item.icon ? `./data/icons/${item.icon}.png` : null;
   const githubSrc = item.icon
