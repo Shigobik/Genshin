@@ -569,25 +569,13 @@ export default function App() {
     try {
       let data: { items?: CatalogItem[]; updatedAt?: number; downloadedIcons?: number } | null = null;
       try {
-        const res = await fetch('/api/wish-catalog/sync', { method: 'POST' });
-        const cType = res.headers.get('content-type') || '';
-        if (res.ok && cType.includes('application/json')) {
-          data = await res.json();
+        const res2 = await fetch(`./data/wish-catalog.json?t=${Date.now()}`);
+        const cType2 = res2.headers.get('content-type') || '';
+        if (res2.ok && cType2.includes('application/json')) {
+          data = await res2.json();
         }
       } catch {
-        // Static hosting fallback
-      }
-
-      if (!data || !Array.isArray(data.items)) {
-        try {
-          const res2 = await fetch('./data/wish-catalog.json');
-          const cType2 = res2.headers.get('content-type') || '';
-          if (res2.ok && cType2.includes('application/json')) {
-            data = await res2.json();
-          }
-        } catch {
-          // ignore
-        }
+        // ignore
       }
 
       if (!data || !Array.isArray(data.items)) {
@@ -670,16 +658,12 @@ export default function App() {
       let updatedAt = Date.now();
 
       try {
-        const res = await fetch(`/api/wish-catalog/sync/${encodeURIComponent(itemId)}`, {
-          method: 'POST',
-        });
+        const res = await fetch(`./data/wish-catalog.json?t=${Date.now()}`);
         const cType = res.headers.get('content-type') || '';
         if (res.ok && cType.includes('application/json')) {
           const data = await res.json();
-          if (data.item) {
-            freshItem = data.item;
-            if (typeof data.updatedAt === 'number') updatedAt = data.updatedAt;
-          }
+          freshItem = data.items?.find((i: CatalogItem) => i.id === itemId) || null;
+          if (typeof data.updatedAt === 'number') updatedAt = data.updatedAt;
         }
       } catch {
         // Fallback
