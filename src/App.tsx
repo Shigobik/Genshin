@@ -269,13 +269,34 @@ export default function App() {
     setCatalogLoading(officialCatalog.length === 0);
     setCatalogError(null);
 
-    fetch('/api/wish-catalog', { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error('Server error');
-        return (await res.json()) as { items?: CatalogItem[]; updatedAt?: number };
-      })
-      .then((data) => {
-        const items = Array.isArray(data.items) ? data.items : [];
+    const loadCatalog = async () => {
+      try {
+        let data: { items?: CatalogItem[]; updatedAt?: number } | null = null;
+        try {
+          const res = await fetch('./data/wish-catalog.json', { signal: controller.signal });
+          const cType = res.headers.get('content-type') || '';
+          if (res.ok && cType.includes('application/json')) {
+            data = await res.json();
+          }
+        } catch {
+          // Fallback to GitHub raw
+        }
+
+        if (!data || !Array.isArray(data.items)) {
+          const resGithub = await fetch(
+            'https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json',
+            { signal: controller.signal }
+          );
+          if (resGithub.ok) {
+            data = await resGithub.json();
+          }
+        }
+
+        if (!data || !Array.isArray(data.items)) {
+          throw new Error('Catalog file not found');
+        }
+
+        const items = data.items;
         const ignoredSet = new Set(customCatalog.ignoredSyncIds ?? []);
         const prevMap = new Map(officialCatalog.map((i) => [i.id, i]));
         const nextItems =
@@ -287,13 +308,14 @@ export default function App() {
         setOfficialCatalog(nextItems);
         setCatalogUpdatedAt(typeof data.updatedAt === 'number' ? data.updatedAt : Date.now());
         setCatalogLoading(false);
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') return;
         setCatalogError('Не удалось загрузить каталог. Ваши локальные данные сохранены.');
         setCatalogLoading(false);
-      });
+      }
+    };
 
+    loadCatalog();
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadNonce]);
@@ -531,20 +553,46 @@ export default function App() {
     setSyncError(null);
     setSyncMessage(null);
     try {
-      const res = await fetch('/api/wish-catalog/sync', { method: 'POST' });
-      const data = (await res.json()) as {
-        items?: CatalogItem[];
-        updatedAt?: number;
-        downloadedIcons?: number;
-        error?: string;
-      };
-      if (!res.ok || !Array.isArray(data.items)) {
-        throw new Error(data.error || 'Не удалось обновить каталог.');
+      let data: { items?: CatalogItem[]; updatedAt?: number; downloadedIcons?: number } | null = null;
+      try {
+        const res = await fetch('/api/wish-catalog/sync', { method: 'POST' });
+        const cType = res.headers.get('content-type') || '';
+        if (res.ok && cType.includes('application/json')) {
+          data = await res.json();
+        }
+      } catch {
+        // Static hosting fallback
       }
+
+      if (!data || !Array.isArray(data.items)) {
+        try {
+          const res2 = await fetch('./data/wish-catalog.json');
+          const cType2 = res2.headers.get('content-type') || '';
+          if (res2.ok && cType2.includes('application/json')) {
+            data = await res2.json();
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (!data || !Array.isArray(data.items)) {
+        const res3 = await fetch(
+          `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json?t=${Date.now()}`
+        );
+        if (res3.ok) {
+          data = await res3.json();
+        } else {
+          throw new Error('Не удалось получить обновленный каталог из репозитория GitHub.');
+        }
+      }
+
+      const items = Array.isArray(data?.items) ? data.items : [];
+      const updatedAt = typeof data?.updatedAt === 'number' ? data.updatedAt : Date.now();
 
       const ignoredSet = new Set(customCatalog.ignoredSyncIds ?? []);
       const prevOfficialMap = new Map(officialCatalog.map((i) => [i.id, i]));
-      const nextOfficial = data.items.map((fresh) =>
+      const nextOfficial = items.map((fresh) =>
         ignoredSet.has(fresh.id) && prevOfficialMap.has(fresh.id)
           ? prevOfficialMap.get(fresh.id)!
           : fresh
@@ -556,7 +604,7 @@ export default function App() {
       }
 
       setOfficialCatalog(nextOfficial);
-      setCatalogUpdatedAt(typeof data.updatedAt === 'number' ? data.updatedAt : Date.now());
+      setCatalogUpdatedAt(updatedAt);
       setCatalogError(null);
 
       // Overwrite edits except ignored items and user-created custom items
@@ -581,17 +629,17 @@ export default function App() {
         };
       });
 
-      const iconsCount = typeof data.downloadedIcons === 'number' ? data.downloadedIcons : 0;
+      const iconsCount = typeof data?.downloadedIcons === 'number' ? data.downloadedIcons : 0;
       const skippedText =
         ignoredSet.size > 0 ? ` (пропущено защищённых: ${ignoredSet.size})` : '';
       setSyncMessage(
-        `Локальная база обновлена: ${nextOfficial.length} записей, иконок сохранено: ${iconsCount}${skippedText}.`
+        `Каталог синхронизирован с репозиторием GitHub: ${nextOfficial.length} записей${skippedText}.`
       );
     } catch (err: unknown) {
       setSyncError(
         err instanceof Error
           ? err.message
-          : 'Не удалось обновить каталог из внешней базы.'
+          : 'Не удалось обновить каталог из репозитория.'
       );
     } finally {
       setSyncingAll(false);
@@ -604,27 +652,46 @@ export default function App() {
     setSyncError(null);
     setSyncMessage(null);
     try {
-      const res = await fetch(`/api/wish-catalog/sync/${encodeURIComponent(itemId)}`, {
-        method: 'POST',
-      });
-      const data = (await res.json()) as {
-        item?: CatalogItem;
-        updatedAt?: number;
-        error?: string;
-      };
-      if (!res.ok || !data.item) {
-        throw new Error(data.error || 'Не удалось обновить эту запись.');
+      let freshItem: CatalogItem | null = null;
+      let updatedAt = Date.now();
+
+      try {
+        const res = await fetch(`/api/wish-catalog/sync/${encodeURIComponent(itemId)}`, {
+          method: 'POST',
+        });
+        const cType = res.headers.get('content-type') || '';
+        if (res.ok && cType.includes('application/json')) {
+          const data = await res.json();
+          if (data.item) {
+            freshItem = data.item;
+            if (typeof data.updatedAt === 'number') updatedAt = data.updatedAt;
+          }
+        }
+      } catch {
+        // Fallback
       }
-      const freshItem = data.item;
+
+      if (!freshItem) {
+        const resGithub = await fetch(
+          `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json?t=${Date.now()}`
+        );
+        if (resGithub.ok) {
+          const gData = await resGithub.json();
+          freshItem = gData.items?.find((i: CatalogItem) => i.id === itemId) || null;
+          if (typeof gData.updatedAt === 'number') updatedAt = gData.updatedAt;
+        }
+      }
+
+      if (!freshItem) {
+        throw new Error('Запись не найдена в репозитории.');
+      }
 
       setOfficialCatalog((prev) =>
         prev.some((i) => i.id === itemId)
-          ? prev.map((i) => (i.id === itemId ? freshItem : i))
-          : [...prev, freshItem]
+          ? prev.map((i) => (i.id === itemId ? freshItem! : i))
+          : [...prev, freshItem!]
       );
-      if (typeof data.updatedAt === 'number') {
-        setCatalogUpdatedAt(data.updatedAt);
-      }
+      setCatalogUpdatedAt(updatedAt);
 
       setCustomCatalog((prev) => {
         const nextIcons = { ...prev.iconOverrides };
