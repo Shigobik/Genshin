@@ -14,15 +14,25 @@ const SIZE_CLASSES: Record<NonNullable<CatalogIconProps['size']>, string> = {
 };
 
 export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [sourceStage, setSourceStage] = useState<number>(0);
+
+  const localSrc = item.icon ? `./data/icons/${item.icon}.png` : null;
+  const githubSrc = item.icon
+    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${item.icon}.png`
+    : null;
+  const upstreamSrc = item.icon ? `https://gi.yatta.moe/assets/UI/${item.icon}.png` : null;
 
   const src = item.customImage
     ? item.customImage
-    : item.icon
-      ? `/api/icon/${encodeURIComponent(item.icon)}`
-      : null;
+    : sourceStage === 0
+      ? localSrc
+      : sourceStage === 1
+        ? githubSrc
+        : sourceStage === 2
+          ? upstreamSrc
+          : null;
 
-  const failed = Boolean(src && failedSrc === src);
+  const failed = sourceStage >= 3 || !src;
 
   const frameClass =
     item.rank === 5
@@ -41,7 +51,7 @@ export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
           alt={item.name}
           loading="lazy"
           referrerPolicy="no-referrer"
-          onError={() => setFailedSrc(src)}
+          onError={() => setSourceStage((s) => s + 1)}
           className="w-full h-full object-cover"
         />
       ) : (
