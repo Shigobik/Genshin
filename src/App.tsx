@@ -1092,6 +1092,35 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            {firebaseUser && (
+              <button
+                type="button"
+                onClick={handleManualCloudSync}
+                disabled={cloudSyncing}
+                className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 transition-colors ${
+                  cloudError
+                    ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
+                    : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
+                }`}
+                title={
+                  cloudError
+                    ? 'Не удалось синхронизировать с облаком. Нажмите, чтобы повторить.'
+                    : cloudSyncing
+                      ? 'Сохранение изменений в облако...'
+                      : 'Изменения сохраняются в облако автоматически. Нажмите для полной синхронизации.'
+                }
+              >
+                {cloudSyncing ? (
+                  <Cloud className="w-3.5 h-3.5 animate-pulse" />
+                ) : (
+                  <CloudCheck className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {cloudError ? 'Повторить' : cloudSyncing ? 'Сохранение...' : 'В облаке'}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -1103,56 +1132,27 @@ export default function App() {
             </button>
 
             {firebaseUser ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-xs text-ink-body">
+                {firebaseUser.photoURL ? (
+                  <img
+                    src={firebaseUser.photoURL}
+                    alt=""
+                    className="w-5 h-5 rounded-full object-cover"
+                  />
+                ) : (
+                  <UserIcon className="w-4 h-4 text-accent-hover" />
+                )}
+                <span className="max-w-[120px] truncate hidden md:inline">
+                  {firebaseUser.displayName || firebaseUser.email}
+                </span>
                 <button
                   type="button"
-                  onClick={handleManualCloudSync}
-                  disabled={cloudSyncing}
-                  className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 transition-colors ${
-                    cloudError
-                      ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
-                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
-                  }`}
-                  title={
-                    cloudError
-                      ? 'Не удалось синхронизировать с облаком. Нажмите, чтобы повторить.'
-                      : cloudSyncing
-                        ? 'Сохранение изменений в облако...'
-                        : 'Изменения сохраняются в облако автоматически. Нажмите для полной синхронизации.'
-                  }
+                  onClick={() => logoutUser()}
+                  title="Выйти"
+                  className="p-1 rounded hover:text-rose-300 cursor-pointer"
                 >
-                  {cloudSyncing ? (
-                    <Cloud className="w-3.5 h-3.5 animate-pulse" />
-                  ) : (
-                    <CloudCheck className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {cloudError ? 'Повторить' : cloudSyncing ? 'Сохранение...' : 'В облаке'}
-                  </span>
+                  <LogOut className="w-3.5 h-3.5" />
                 </button>
-
-                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-xs text-ink-body">
-                  {firebaseUser.photoURL ? (
-                    <img
-                      src={firebaseUser.photoURL}
-                      alt=""
-                      className="w-5 h-5 rounded-full object-cover"
-                    />
-                  ) : (
-                    <UserIcon className="w-4 h-4 text-accent-hover" />
-                  )}
-                  <span className="max-w-[120px] truncate hidden md:inline">
-                    {firebaseUser.displayName || firebaseUser.email}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => logoutUser()}
-                    title="Выйти"
-                    className="p-1 rounded hover:text-rose-300 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                </div>
               </div>
             ) : (
               <button
