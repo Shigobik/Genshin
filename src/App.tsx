@@ -41,6 +41,7 @@ import {
   SearchInput,
   ShowMoreButton,
   SplitActionButton,
+  UndoToast,
 } from './components/UiControls';
 import type {
   BannerId,
@@ -74,6 +75,7 @@ const STORAGE_KEY_BANNERS = 'genshin_wishes_banners_v1';
 const STORAGE_KEY_CUSTOM = 'genshin_wishes_custom_catalog_v1';
 const STORAGE_KEY_OFFICIAL_CATALOG = 'genshin_wishes_official_catalog_v1';
 const STORAGE_KEY_HIDDEN_BANNERS = 'genshin_wishes_hidden_banners_v1';
+const STORAGE_KEY_SHOW_RECENT_IN_ADD_MODAL = 'genshin_wishes_show_recent_in_add_modal_v1';
 
 type AppTab = 'banners' | 'statistics' | 'catalog';
 type SortMode = 'newest' | 'oldest';
@@ -92,6 +94,16 @@ function loadHiddenBanners(): BannerId[] {
     return valid.length >= BANNER_ORDER.length ? [] : valid;
   } catch {
     return [];
+  }
+}
+
+function loadShowRecentInAddModal(): boolean {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_SHOW_RECENT_IN_ADD_MODAL);
+    if (raw === null) return true;
+    return raw === 'true';
+  } catch {
+    return true;
   }
 }
 
@@ -212,13 +224,15 @@ export default function App() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hiddenBanners, setHiddenBanners] = useState<BannerId[]>(() => loadHiddenBanners());
+  const [showRecentInAddModal, setShowRecentInAddModal] = useState<boolean>(() =>
+    loadShowRecentInAddModal()
+  );
   const [createCustomOpen, setCreateCustomOpen] = useState(false);
   const [createCustomInitialName, setCreateCustomInitialName] = useState('');
 
-  const [undoSnapshot, setUndoSnapshot] = useState<{
-    label: string;
-    banners: BannersStore;
-  } | null>(null);
+  const [undoToasts, setUndoToasts] = useState<
+    Array<{ id: string; label: string; banners: BannersStore }>
+  >([]);
 
   useEffect(() => {
     try {
@@ -252,6 +266,17 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [hiddenBanners]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY_SHOW_RECENT_IN_ADD_MODAL,
+        String(showRecentInAddModal)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [showRecentInAddModal]);
 
   useEffect(() => {
     if (!visibleBanners.includes(selectedBanner)) {
@@ -524,12 +549,6 @@ export default function App() {
   }, [officialCatalog, catalogUpdatedAt]);
 
   useEffect(() => {
-    if (!undoSnapshot) return;
-    const timer = window.setTimeout(() => setUndoSnapshot(null), 5000);
-    return () => window.clearTimeout(timer);
-  }, [undoSnapshot]);
-
-  useEffect(() => {
     // Only fetch from local server disk/seed when browser cache is empty or user clicks retry
     if (officialCatalog.length > 0 && reloadNonce === 0) {
       setCatalogLoading(false);
@@ -728,10 +747,11 @@ export default function App() {
   };
 
   const handleDeleteRow = (row: ComputedDropRow) => {
-    setUndoSnapshot({
-      label: `Удалено: ${row.item.name}`,
-      banners,
-    });
+    const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setUndoToasts((prev) => [
+      ...prev,
+      { id: toastId, label: `Удалено: ${row.item.name}`, banners },
+    ]);
     setBanners((prev) => ({
       ...prev,
       [row.bannerId]: {
@@ -828,7 +848,11 @@ export default function App() {
   };
 
   const handleLoadDemo = () => {
-    setUndoSnapshot({ label: 'Загружены тестовые данные', banners });
+    const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setUndoToasts((prev) => [
+      ...prev,
+      { id: toastId, label: 'Загружены тестовые данные', banners },
+    ]);
     setBanners(buildDemoBanners(mergedCatalog));
   };
 
@@ -1524,7 +1548,7 @@ export default function App() {
                     }`}
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
-                    По порядку
+                    Новые снизу
                   </button>
                 </div>
 
@@ -1835,23 +1859,24 @@ export default function App() {
         )}
       </main>
 
-      {/* Undo toast */}
-      {undoSnapshot && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-40 rounded-lg bg-surface-active border border-line-strong px-4 py-3 shadow-lg flex items-center gap-4 text-sm"
-        >
-          <span className="text-ink-soft">{undoSnapshot.label}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setBanners(undoSnapshot.banners);
-              setUndoSnapshot(null);
-            }}
-            className="text-accent-hover hover:text-accent-text font-medium whitespace-nowrap cursor-pointer"
-          >
-            Отменить
-          </button>
+      {/* Stacked Undo toasts */}
+      {undoToasts.length > 0 && (
+        <div className="fixed bottom-5 right-5 z-40 flex flex-col-reverse gap-2.5 items-end pointer-events-none">
+          {undoToasts.map((toast) => (
+            <div key={toast.id} className="pointer-events-auto">
+              <UndoToast
+                label={toast.label}
+                durationMs={5000}
+                onUndo={() => {
+                  setBanners(toast.banners);
+                  setUndoToasts((prev) => prev.filter((t) => t.id !== toast.id));
+                }}
+                onDismiss={() => {
+                  setUndoToasts((prev) => prev.filter((t) => t.id !== toast.id));
+                }}
+              />
+            </div>
+          ))}
         </div>
       )}
 
@@ -1862,6 +1887,7 @@ export default function App() {
         bannerStats={bannerStats}
         catalog={mergedCatalog}
         frequentItems={frequentItems}
+        showRecentDrops={showRecentInAddModal}
         onSave={handleSaveDrop}
         onOpenCreateCustom={(name) => {
           setAddModalOpen(false);
@@ -1905,7 +1931,11 @@ export default function App() {
         }}
         onLoadDemo={handleLoadDemo}
         onClearAll={() => {
-          setUndoSnapshot({ label: 'Все данные очищены', banners });
+          const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          setUndoToasts((prev) => [
+            ...prev,
+            { id: toastId, label: 'Все данные очищены', banners },
+          ]);
           setBanners(createEmptyBannersStore());
           setCustomCatalog(createEmptyCustomCatalog());
         }}
@@ -1927,6 +1957,8 @@ export default function App() {
             return [...set];
           });
         }}
+        showRecentInAddModal={showRecentInAddModal}
+        onToggleShowRecentInAddModal={setShowRecentInAddModal}
         onClose={() => setSettingsOpen(false)}
       />
     </div>

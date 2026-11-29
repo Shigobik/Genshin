@@ -7,6 +7,8 @@ interface SettingsModalProps {
   open: boolean;
   hiddenBanners: BannerId[];
   onToggleBannerVisibility: (bannerId: BannerId, visible: boolean) => void;
+  showRecentInAddModal: boolean;
+  onToggleShowRecentInAddModal: (show: boolean) => void;
   onClose: () => void;
 }
 
@@ -14,6 +16,8 @@ export function SettingsModal({
   open,
   hiddenBanners,
   onToggleBannerVisibility,
+  showRecentInAddModal,
+  onToggleShowRecentInAddModal,
   onClose,
 }: SettingsModalProps) {
   useBodyScrollLock(open);
@@ -90,6 +94,36 @@ export function SettingsModal({
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Окно добавления
+              </h3>
+              <p className="text-xs text-ink-subtle mt-1">
+                Настройка отображения блока последних выпадений.
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-canvas border border-line divide-y divide-line">
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-ink">
+                    Отображать последние выпадения
+                  </div>
+                  <div className="text-[11px] text-ink-subtle">
+                    Показывать 5 последних записей баннера под полем ввода
+                  </div>
+                </div>
+
+                <ToggleSwitch
+                  checked={showRecentInAddModal}
+                  ariaLabel="Отображать последние выпадения в окне добавления"
+                  onChange={onToggleShowRecentInAddModal}
+                />
+              </div>
             </div>
           </div>
 

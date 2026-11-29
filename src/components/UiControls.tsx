@@ -553,3 +553,73 @@ export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* Undo Toast with progress bar & countdown timer                             */
+/* -------------------------------------------------------------------------- */
+
+export interface UndoToastProps {
+  label: string;
+  durationMs?: number;
+  onUndo: () => void;
+  onDismiss: () => void;
+}
+
+export function UndoToast({
+  label,
+  durationMs = 5000,
+  onUndo,
+  onDismiss,
+}: UndoToastProps) {
+  const [remainingMs, setRemainingMs] = useState(durationMs);
+  const startTimeRef = useRef(Date.now());
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+    setRemainingMs(durationMs);
+
+    const interval = window.setInterval(() => {
+      const elapsed = Date.now() - startTimeRef.current;
+      const left = Math.max(0, durationMs - elapsed);
+      setRemainingMs(left);
+      if (left <= 0) {
+        window.clearInterval(interval);
+        onDismissRef.current();
+      }
+    }, 50);
+
+    return () => window.clearInterval(interval);
+  }, [durationMs]);
+
+  const progressPercent = Math.max(0, Math.min(100, (remainingMs / durationMs) * 100));
+  const secondsLeft = Math.ceil(remainingMs / 1000);
+
+  return (
+    <div
+      role="status"
+      className="rounded-xl bg-surface-active border border-line-strong px-4 py-3 shadow-2xl flex items-center gap-4 text-sm relative overflow-hidden backdrop-blur-xs select-none"
+    >
+      <span className="text-ink-soft">{label}</span>
+      <button
+        type="button"
+        onClick={onUndo}
+        className="text-accent-hover hover:text-accent-text font-medium whitespace-nowrap cursor-pointer flex items-center gap-1.5 transition-colors"
+      >
+        <span>Отменить</span>
+        <span className="text-xs font-mono-nums text-ink-muted bg-surface/80 border border-line px-1.5 py-0.5 rounded">
+          {secondsLeft}с
+        </span>
+      </button>
+
+      {/* Visual progress bar at bottom */}
+      <div className="absolute bottom-0 left-0 right-0 h-1 bg-line/40">
+        <div
+          className="h-full bg-accent transition-[width] duration-75 ease-linear"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+    </div>
+  );
+}

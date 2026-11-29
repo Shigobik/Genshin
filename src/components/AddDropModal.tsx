@@ -37,6 +37,7 @@ interface AddDropModalProps {
   bannerStats: Record<BannerId, ComputedBannerStats>;
   catalog: CatalogItem[];
   frequentItems: CatalogItem[];
+  showRecentDrops?: boolean;
   onSave: (payload: {
     editId?: string;
     bannerId: BannerId;
@@ -58,6 +59,7 @@ export function AddDropModal({
   bannerStats,
   catalog,
   frequentItems,
+  showRecentDrops = true,
   onSave,
   onOpenCreateCustom,
   onClose,
@@ -157,6 +159,11 @@ export function AddDropModal({
 
     return [...prefixMatches, ...substringMatches].slice(0, 40);
   }, [catalog, frequentItems, query, selectedItem, rankFilter, kindFilter]);
+
+  const recentBannerDrops = useMemo(() => {
+    if (!activeStat?.rows || activeStat.rows.length === 0) return [];
+    return activeStat.rows.slice(-5).reverse();
+  }, [activeStat]);
 
   const clearTopInputs = () => {
     setSelectedItemId('');
@@ -687,9 +694,12 @@ export function AddDropModal({
 
           {stageError && <p className="text-xs text-rose-300">{stageError}</p>}
 
-          {/* Staged Drop Cards */}
+          {/* Staged Drop Cards (Pending Save) */}
           {!editingRow && simulation.cards.length > 0 && (
             <div className="space-y-2 pt-1">
+              <div className="text-[11px] font-medium text-ink-subtle px-0.5">
+                К сохранению ({simulation.cards.length})
+              </div>
               {simulation.cards.map((card) => {
                 const isFive = card.item.rank === 5;
                 return (
@@ -712,10 +722,7 @@ export function AddDropModal({
                           {card.item.name}
                         </div>
                         <div className="text-xs text-ink-muted">
-                          {card.item.kind === 'character' ? 'Персонаж' : 'Оружие'} ·{' '}
-                          {card.mode === 'ten'
-                            ? `№${card.pos} в десятке`
-                            : 'одиночная крутка'}
+                          {card.item.kind === 'character' ? 'Персонаж' : 'Оружие'} · {card.item.rank}★
                         </div>
                       </div>
                     </div>
@@ -740,6 +747,66 @@ export function AddDropModal({
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Recent drops in this banner (5 rows, same card style, without pity or delete button) */}
+          {!editingRow && showRecentDrops && recentBannerDrops.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center gap-3 py-1">
+                <div className="h-px bg-line flex-1" />
+                <span className="text-[11px] font-medium text-ink-subtle">
+                  Последние в этом баннере
+                </span>
+                <div className="h-px bg-line flex-1" />
+              </div>
+
+              <div className="space-y-2">
+                {recentBannerDrops.map((row) => {
+                  const isFive = row.item.rank === 5;
+                  const isSelected = selectedItemId === row.item.id;
+                  return (
+                    <div
+                      key={row.id}
+                      onClick={() => handleSelectOption(row.item)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleSelectOption(row.item);
+                        }
+                      }}
+                      className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                        isFive
+                          ? 'bg-amber-500/[0.06] border-accent/30 hover:border-accent hover:bg-amber-500/[0.12]'
+                          : 'bg-purple-500/[0.06] border-purple-400/25 hover:border-purple-400/60 hover:bg-purple-500/[0.12]'
+                      } ${isSelected ? 'ring-1 ring-accent' : ''}`}
+                      title="Нажмите, чтобы выбрать для добавления"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <CatalogIcon item={row.item} size="sm" />
+                        <div className="min-w-0">
+                          <div
+                            className={`text-sm font-medium truncate ${
+                              isFive ? 'text-accent-text' : 'text-rarity-4-text'
+                            }`}
+                          >
+                            {row.item.name}
+                          </div>
+                          <div className="text-xs text-ink-muted">
+                            {row.item.kind === 'character' ? 'Персонаж' : 'Оружие'} · {row.item.rank}★
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-ink-subtle shrink-0">
+                        <span className="hidden sm:inline">Выбрать</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
