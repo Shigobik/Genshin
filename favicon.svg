@@ -1,11 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <!-- Dark rounded backdrop for high contrast in both dark and light browser tabs -->
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0b101b" />
-      <stop offset="100%" stop-color="#121927" />
-    </linearGradient>
-
     <!-- Primogem / Wish Fate 4-point gradients -->
     <linearGradient id="top-point" x1="50%" y1="0%" x2="50%" y2="100%">
       <stop offset="0%" stop-color="#38bdf8" />
@@ -30,9 +24,6 @@
       <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
     </radialGradient>
   </defs>
-
-  <!-- Container circle / square with subtle border -->
-  <rect width="64" height="64" rx="16" fill="url(#bg)" stroke="#1e293b" stroke-width="2" />
 
   <!-- Outer diamond sparkle facets -->
   <g transform="translate(0, 0)">
