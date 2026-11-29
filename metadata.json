@@ -1,0 +1,6 @@
+{
+  "name": "Рецепты Тейвата — Справочник блюд Genshin Impact",
+  "description": "Актуальный визуальный список рецептов еды Genshin Impact с фильтрацией по качеству и отметкой собранных блюд.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,625 @@
+import {
+  forwardRef,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type WheelEvent,
+} from 'react';
+import { ChevronDown, Search } from 'lucide-react';
+import type { CatalogItem } from '../types/wish';
+
+/* -------------------------------------------------------------------------- */
+/* Modal body scroll lock (reference-counted)                                 */
+/* -------------------------------------------------------------------------- */
+
+let activeLockCount = 0;
+let previousBodyOverflow = '';
+
+export function useBodyScrollLock(locked: boolean): void {
+  useEffect(() => {
+    if (!locked) return;
+
+    if (activeLockCount === 0) {
+      previousBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    activeLockCount += 1;
+
+    return () => {
+      activeLockCount = Math.max(0, activeLockCount - 1);
+      if (activeLockCount === 0) {
+        document.body.style.overflow = previousBodyOverflow;
+      }
+    };
+  }, [locked]);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Navigation tabs with sliding underline                                     */
+/* -------------------------------------------------------------------------- */
+
+export interface NavTabItem<T extends string> {
+  key: T;
+  label: string;
+}
+
+interface NavTabsProps<T extends string> {
+  items: ReadonlyArray<NavTabItem<T>>;
+  value: T;
+  onChange: (value: T) => void;
+  ariaLabel?: string;
+  size?: 'header' | 'modal';
+  className?: string;
+}
+
+export function NavTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel,
+  size = 'header',
+  className = '',
+}: NavTabsProps<T>) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    width: number;
+    ready: boolean;
+  }>({ left: 0, width: 0, ready: false });
+
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      const btn = buttonRefs.current[value];
+      if (!btn) return;
+      setIndicator({
+        left: btn.offsetLeft,
+        width: btn.offsetWidth,
+        ready: true,
+      });
+    };
+
+    updateIndicator();
+
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateIndicator);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [value, items]);
+
+  const gapClass = size === 'header' ? 'gap-6 h-16' : 'gap-5 h-14';
+  const textClass =
+    size === 'header' ? 'text-sm font-medium' : 'text-xs sm:text-sm font-medium';
+
+  return (
+    <div
+      ref={containerRef}
+      role="tablist"
+      aria-label={ariaLabel}
+      className={`relative flex items-center ${gapClass} ${className}`}
+    >
+      {items.map((item) => {
+        const active = item.key === value;
+        return (
+          <button
+            key={item.key}
+            ref={(el) => {
+              buttonRefs.current[item.key] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(item.key)}
+            className={`relative h-full inline-flex items-center whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${textClass} ${
+              active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-accent shadow-[0_0_10px_rgba(251,191,36,0.65)] transition-[transform,width,opacity] duration-250 ease-out"
+        style={{
+          width: `${indicator.width}px`,
+          transform: `translateX(${indicator.left}px)`,
+          opacity: indicator.ready ? 1 : 0,
+        }}
+      />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Form inputs & switches                                                     */
+/* -------------------------------------------------------------------------- */
+
+interface NumberInputProps
+  extends Omit<
+    InputHTMLAttributes<HTMLInputElement>,
+    'type' | 'value' | 'onChange' | 'min' | 'max' | 'step'
+  > {
+  value: string;
+  onValueChange: (value: string) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  mode?: 'number' | 'signed';
+  widthClassName?: string;
+}
+
+export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
+  function NumberInput(
+    {
+      value,
+      onValueChange,
+      min,
+      max,
+      step = 1,
+      mode = 'number',
+      widthClassName = 'w-20',
+      className = '',
+      onWheel,
+      ...rest
+    },
+    ref
+  ) {
+    const handleSignedWheel = (e: WheelEvent<HTMLInputElement>) => {
+      onWheel?.(e);
+      if (mode !== 'signed' || document.activeElement !== e.currentTarget) return;
+      e.preventDefault();
+      const parsed = Number(value.trim().replace(',', '.'));
+      const current = Number.isFinite(parsed) ? Math.round(parsed) : 0;
+      const delta = e.deltaY < 0 ? step : -step;
+      let next = current + delta;
+      if (typeof min === 'number') next = Math.max(min, next);
+      if (typeof max === 'number') next = Math.min(max, next);
+      onValueChange(String(next));
+    };
+
+    return (
+      <input
+        ref={ref}
+        type={mode === 'number' ? 'number' : 'text'}
+        inputMode="numeric"
+        min={mode === 'number' ? min : undefined}
+        max={mode === 'number' ? max : undefined}
+        step={mode === 'number' ? step : undefined}
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+        onWheel={mode === 'signed' ? handleSignedWheel : onWheel}
+        className={`${widthClassName} h-11 px-2.5 rounded-lg bg-canvas border border-line text-sm font-mono-nums text-center text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent/70 transition-colors shrink-0 ${className}`}
+        {...rest}
+      />
+    );
+  }
+);
+
+interface SelectFieldProps
+  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
+  size?: 'md' | 'sm';
+  wrapperClassName?: string;
+  children: ReactNode;
+}
+
+export function SelectField({
+  size = 'md',
+  wrapperClassName = '',
+  className = '',
+  children,
+  ...rest
+}: SelectFieldProps) {
+  const selectClasses =
+    size === 'sm'
+      ? 'h-8 pl-2.5 pr-7 rounded-md bg-surface border border-line text-[11px] text-ink-soft'
+      : 'h-11 pl-3.5 pr-9 rounded-lg bg-canvas border border-line text-xs sm:text-sm text-ink';
+
+  const iconClasses = size === 'sm' ? 'w-3.5 h-3.5 right-2' : 'w-4 h-4 right-3';
+
+  return (
+    <div className={`relative ${wrapperClassName}`}>
+      <select
+        className={`w-full appearance-none focus:outline-none focus:border-accent/70 hover:border-line-strong transition-colors cursor-pointer truncate ${selectClasses} ${className}`}
+        {...rest}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden="true"
+        className={`text-ink-muted pointer-events-none absolute top-1/2 -translate-y-1/2 ${iconClasses}`}
+      />
+    </div>
+  );
+}
+
+interface ToggleSwitchProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  ariaLabel?: string;
+}
+
+export function ToggleSwitch({
+  checked,
+  onChange,
+  disabled = false,
+  ariaLabel,
+}: ToggleSwitchProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      onClick={() => {
+        if (!disabled) onChange(!checked);
+      }}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${
+        checked
+          ? 'bg-accent border-accent-hover/60'
+          : 'bg-canvas border-line-strong'
+      } ${disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`inline-block h-4 w-4 rounded-full shadow-sm transition-transform duration-200 ${
+          checked ? 'translate-x-6 bg-canvas' : 'translate-x-1 bg-ink-muted'
+        }`}
+      />
+    </button>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Shared buttons                                                             */
+/* -------------------------------------------------------------------------- */
+
+interface ShowMoreButtonProps {
+  remainingCount: number;
+  onShowMore: () => void;
+  variant?: 'table-footer' | 'standalone';
+}
+
+export function ShowMoreButton({
+  remainingCount,
+  onShowMore,
+  variant = 'standalone',
+}: ShowMoreButtonProps) {
+  if (remainingCount <= 0) return null;
+
+  const button = (
+    <button
+      type="button"
+      onClick={onShowMore}
+      className="px-4 py-2 rounded-lg bg-control text-xs font-medium text-ink-soft hover:bg-control-hover transition-colors cursor-pointer"
+    >
+      Показать ещё ({remainingCount} осталось)
+    </button>
+  );
+
+  if (variant === 'table-footer') {
+    return (
+      <div className="p-3 border-t border-line bg-surface-sub text-center">
+        {button}
+      </div>
+    );
+  }
+
+  return <div className="pt-1 text-center">{button}</div>;
+}
+
+export type SplitButtonTone = 'emerald' | 'rose';
+
+interface SplitButtonSide {
+  icon: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  title: string;
+  ariaLabel?: string;
+  tone: SplitButtonTone;
+}
+
+interface SplitActionButtonProps {
+  left: SplitButtonSide;
+  right: SplitButtonSide;
+}
+
+const TONE_CLASSES: Record<SplitButtonTone, string> = {
+  emerald: 'text-emerald-300 hover:bg-control',
+  rose: 'text-rose-300 hover:bg-control',
+};
+
+export function SplitActionButton({ left, right }: SplitActionButtonProps) {
+  return (
+    <div className="h-11 inline-flex items-center rounded-lg border border-line bg-canvas overflow-hidden shrink-0">
+      <button
+        type="button"
+        onClick={left.onClick}
+        disabled={left.disabled}
+        title={left.title}
+        aria-label={left.ariaLabel ?? left.title}
+        className={`h-full px-3.5 inline-flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors ${TONE_CLASSES[left.tone]}`}
+      >
+        {left.icon}
+      </button>
+      <span className="w-px h-5 bg-line" aria-hidden="true" />
+      <button
+        type="button"
+        onClick={right.onClick}
+        disabled={right.disabled}
+        title={right.title}
+        aria-label={right.ariaLabel ?? right.title}
+        className={`h-full px-3.5 inline-flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors ${TONE_CLASSES[right.tone]}`}
+      >
+        {right.icon}
+      </button>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Search & catalog filter toggles                                            */
+/* -------------------------------------------------------------------------- */
+
+interface SearchInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  className?: string;
+}
+
+export function SearchInput({
+  value,
+  onChange,
+  placeholder,
+  className = 'w-full lg:w-64 shrink-0',
+}: SearchInputProps) {
+  return (
+    <div className={`relative ${className}`}>
+      <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full h-10 pl-10 pr-3 rounded-lg bg-surface border border-line text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent/70"
+      />
+    </div>
+  );
+}
+
+interface RankFilterToggleProps {
+  value: 'all' | 5 | 4;
+  onChange: (value: 'all' | 5 | 4) => void;
+  surface?: 'page' | 'modal';
+}
+
+export function RankFilterToggle({
+  value,
+  onChange,
+  surface = 'page',
+}: RankFilterToggleProps) {
+  const bgClass = surface === 'modal' ? 'bg-canvas' : 'bg-surface';
+  const padClass = surface === 'modal' ? 'px-2.5' : 'px-3';
+
+  return (
+    <div
+      className={`inline-flex items-center gap-1 p-1 rounded-lg ${bgClass} border border-line shrink-0`}
+    >
+      {(
+        [
+          { key: 'all', label: 'Все' },
+          { key: 5, label: '5★' },
+          { key: 4, label: '4★' },
+        ] as const
+      ).map((f) => (
+        <button
+          key={String(f.key)}
+          type="button"
+          onClick={() => onChange(f.key)}
+          className={`${padClass} py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+            value === f.key
+              ? 'bg-control text-ink'
+              : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+interface KindFilterToggleProps {
+  value: 'all' | 'character' | 'weapon';
+  onChange: (value: 'all' | 'character' | 'weapon') => void;
+  surface?: 'page' | 'modal';
+}
+
+export function KindFilterToggle({
+  value,
+  onChange,
+  surface = 'page',
+}: KindFilterToggleProps) {
+  const bgClass = surface === 'modal' ? 'bg-canvas' : 'bg-surface';
+  const padClass = surface === 'modal' ? 'px-2.5' : 'px-3';
+
+  return (
+    <div
+      className={`inline-flex items-center gap-1 p-1 rounded-lg ${bgClass} border border-line shrink-0`}
+    >
+      {(
+        [
+          { key: 'all', label: 'Все' },
+          { key: 'character', label: 'Персонаж' },
+          { key: 'weapon', label: 'Оружие' },
+        ] as const
+      ).map((k) => (
+        <button
+          key={k.key}
+          type="button"
+          onClick={() => onChange(k.key)}
+          className={`${padClass} py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+            value === k.key
+              ? 'bg-control text-ink'
+              : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          {k.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Item icon with multi-source fallback                                       */
+/* -------------------------------------------------------------------------- */
+
+interface CatalogIconProps {
+  item: Pick<CatalogItem, 'name' | 'rank' | 'icon' | 'customImage' | 'kind'>;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+}
+
+const ICON_SIZE_CLASSES: Record<NonNullable<CatalogIconProps['size']>, string> = {
+  xs: 'w-7 h-7 rounded-md text-[10px]',
+  sm: 'w-9 h-9 rounded-lg text-xs',
+  md: 'w-11 h-11 rounded-lg text-xs',
+  lg: 'w-14 h-14 rounded-xl text-sm',
+};
+
+export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
+  const [sourceStage, setSourceStage] = useState<number>(0);
+
+  useEffect(() => {
+    setSourceStage(0);
+  }, [item.icon, item.customImage]);
+
+  const localSrc = item.icon ? `./data/icons/${item.icon}.png` : null;
+  const githubSrc = item.icon
+    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${item.icon}.png`
+    : null;
+  const upstreamSrc = item.icon ? `https://gi.yatta.moe/assets/UI/${item.icon}.png` : null;
+
+  const src = item.customImage
+    ? item.customImage
+    : sourceStage === 0
+      ? localSrc
+      : sourceStage === 1
+        ? githubSrc
+        : sourceStage === 2
+          ? upstreamSrc
+          : null;
+
+  const failed = sourceStage >= 3 || !src;
+
+  const frameClass =
+    item.rank === 5
+      ? 'bg-gradient-to-b from-amber-500/20 to-amber-900/25 border-accent/40'
+      : 'bg-gradient-to-b from-purple-500/20 to-purple-900/25 border-purple-400/35';
+
+  const initials = item.name.trim().slice(0, 2).toUpperCase() || '?';
+
+  return (
+    <div
+      className={`relative shrink-0 border overflow-hidden flex items-center justify-center select-none ${ICON_SIZE_CLASSES[size]} ${frameClass}`}
+    >
+      {src && !failed ? (
+        <img
+          src={src}
+          alt={item.name}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setSourceStage((s) => s + 1)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <span
+          className={`font-semibold ${
+            item.rank === 5 ? 'text-accent-text' : 'text-purple-200'
+          }`}
+        >
+          {initials}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Undo Toast with progress bar & countdown timer                             */
+/* -------------------------------------------------------------------------- */
+
+export interface UndoToastProps {
+  label: string;
+  durationMs?: number;
+  onUndo: () => void;
+  onDismiss: () => void;
+}
+
+export function UndoToast({
+  label,
+  durationMs = 5000,
+  onUndo,
+  onDismiss,
+}: UndoToastProps) {
+  const [remainingMs, setRemainingMs] = useState(durationMs);
+  const startTimeRef = useRef(Date.now());
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+    setRemainingMs(durationMs);
+
+    const interval = window.setInterval(() => {
+      const elapsed = Date.now() - startTimeRef.current;
+      const left = Math.max(0, durationMs - elapsed);
+      setRemainingMs(left);
+      if (left <= 0) {
+        window.clearInterval(interval);
+        onDismissRef.current();
+      }
+    }, 50);
+
+    return () => window.clearInterval(interval);
+  }, [durationMs]);
+
+  const progressPercent = Math.max(0, Math.min(100, (remainingMs / durationMs) * 100));
+  const secondsLeft = Math.ceil(remainingMs / 1000);
+
+  return (
+    <div
+      role="status"
+      className="rounded-xl bg-surface-active border border-line-strong px-4 py-3 shadow-2xl flex items-center gap-4 text-sm relative overflow-hidden backdrop-blur-xs select-none"
+    >
+      <span className="text-ink-soft">{label}</span>
+      <button
+        type="button"
+        onClick={onUndo}
+        className="text-accent-hover hover:text-accent-text font-medium whitespace-nowrap cursor-pointer flex items-center gap-1.5 transition-colors"
+      >
+        <span>Отменить</span>
+        <span className="text-xs font-mono-nums text-ink-muted bg-surface/80 border border-line px-1.5 py-0.5 rounded">
+          {secondsLeft}с
+        </span>
+      </button>
+
+      {/* Visual progress bar at bottom */}
+      <div className="absolute bottom-0 left-0 right-0 h-1 bg-line/40">
+        <div
+          className="h-full bg-accent transition-[width] duration-75 ease-linear"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+    </div>
+  );
+}
