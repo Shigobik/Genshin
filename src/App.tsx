@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Settings,
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
@@ -21,24 +22,30 @@ import {
   auth,
   signInWithGoogle,
   logoutUser,
+  saveBannerToFirestore,
+  saveCatalogSettingsToFirestore,
   saveUserDataToFirestore,
-  loadUserDataFromFirestore,
-  testFirestoreConnection,
+  subscribeToUserCloudData,
 } from './utils/firebase';
 import { AddDropModal } from './components/AddDropModal';
-import {
-  KindFilterToggle,
-  RankFilterToggle,
-  SearchInput,
-} from './components/CatalogFilterControls';
-import { CatalogIcon } from './components/CatalogIcon';
 import { CatalogManagerView } from './components/CatalogManagerView';
 import { ImportBackupModal } from './components/ImportBackupModal';
+import { SettingsModal } from './components/SettingsModal';
 import { StatisticsView } from './components/StatisticsView';
-import { SplitActionButton } from './components/SplitActionButton';
+import {
+  CatalogIcon,
+  KindFilterToggle,
+  NavTabs,
+  NumberInput,
+  RankFilterToggle,
+  SearchInput,
+  ShowMoreButton,
+  SplitActionButton,
+} from './components/UiControls';
 import type {
   BannerId,
   BannersStore,
+  BannerState,
   CatalogItem,
   ComputedBannerStats,
   ComputedDropRow,
@@ -66,10 +73,27 @@ import {
 const STORAGE_KEY_BANNERS = 'genshin_wishes_banners_v1';
 const STORAGE_KEY_CUSTOM = 'genshin_wishes_custom_catalog_v1';
 const STORAGE_KEY_OFFICIAL_CATALOG = 'genshin_wishes_official_catalog_v1';
+const STORAGE_KEY_HIDDEN_BANNERS = 'genshin_wishes_hidden_banners_v1';
 
 type AppTab = 'banners' | 'statistics' | 'catalog';
 type SortMode = 'newest' | 'oldest';
 type DisplayMode = 'flat' | 'cycles';
+
+function loadHiddenBanners(): BannerId[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_HIDDEN_BANNERS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const valid = parsed.filter((id): id is BannerId =>
+      BANNER_ORDER.includes(id as BannerId)
+    );
+    // Keep at least one banner visible
+    return valid.length >= BANNER_ORDER.length ? [] : valid;
+  } catch {
+    return [];
+  }
+}
 
 function loadBannersStore(): BannersStore {
   try {
@@ -124,6 +148,22 @@ function loadCachedOfficialCatalog(): {
   }
 }
 
+function serializeBannerState(state: BannerState): string {
+  return JSON.stringify({
+    emptyPulls: Math.max(0, Math.min(1000, Math.round(Number(state.emptyPulls) || 0))),
+    drops: Array.isArray(state.drops) ? state.drops : [],
+  });
+}
+
+function serializeCatalogStore(catalog: CustomCatalogStore): string {
+  return JSON.stringify({
+    customItems: Array.isArray(catalog.customItems) ? catalog.customItems : [],
+    iconOverrides: catalog.iconOverrides ?? {},
+    itemOverrides: catalog.itemOverrides ?? {},
+    ignoredSyncIds: Array.isArray(catalog.ignoredSyncIds) ? catalog.ignoredSyncIds : [],
+  });
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('banners');
   const [selectedBanner, setSelectedBanner] = useState<BannerId>('character');
@@ -153,7 +193,7 @@ export default function App() {
 
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [cloudSyncing, setCloudSyncing] = useState(false);
-  const [cloudMessage, setCloudMessage] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState(false);
 
   // Banner table controls
   const [searchQuery, setSearchQuery] = useState('');
@@ -170,6 +210,8 @@ export default function App() {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<ComputedDropRow | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [hiddenBanners, setHiddenBanners] = useState<BannerId[]>(() => loadHiddenBanners());
   const [createCustomOpen, setCreateCustomOpen] = useState(false);
   const [createCustomInitialName, setCreateCustomInitialName] = useState('');
 
@@ -194,48 +236,276 @@ export default function App() {
     }
   }, [customCatalog]);
 
+  const visibleBanners = useMemo(() => {
+    const hiddenSet = new Set(hiddenBanners);
+    const list = BANNER_ORDER.filter((id) => !hiddenSet.has(id));
+    return list.length > 0 ? list : BANNER_ORDER;
+  }, [hiddenBanners]);
+
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (u) => {
-      setFirebaseUser(u);
-      if (u) {
-        setCloudSyncing(true);
-        try {
-          const cloudData = await loadUserDataFromFirestore(u.uid);
-          if (cloudData.banners) {
-            setBanners(cloudData.banners);
-          }
-          if (cloudData.customCatalog) {
-            setCustomCatalog(cloudData.customCatalog);
-          }
-          setCloudMessage('Данные синхронизированы с облаком');
-          window.setTimeout(() => setCloudMessage(null), 4000);
-        } catch {
-          setCloudMessage('Не удалось загрузить данные из облака');
-        } finally {
-          setCloudSyncing(false);
-        }
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY_HIDDEN_BANNERS,
+        JSON.stringify(hiddenBanners)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [hiddenBanners]);
+
+  useEffect(() => {
+    if (!visibleBanners.includes(selectedBanner)) {
+      setSelectedBanner(visibleBanners[0]);
+      setEditingEmptyPulls(false);
+      setVisibleLimit(80);
+    }
+  }, [visibleBanners, selectedBanner]);
+
+  const bannersRef = useRef(banners);
+  bannersRef.current = banners;
+  const customCatalogRef = useRef(customCatalog);
+  customCatalogRef.current = customCatalog;
+  const firebaseUserRef = useRef<User | null>(firebaseUser);
+  firebaseUserRef.current = firebaseUser;
+
+  const cloudReadyRef = useRef(false);
+  const lastSyncedBannerJsonRef = useRef<Partial<Record<BannerId, string>>>({});
+  const lastSyncedCatalogJsonRef = useRef<string>('');
+  const pendingBannersRef = useRef<Set<BannerId>>(new Set());
+  const pendingCatalogRef = useRef(false);
+  const flushTimerRef = useRef<number | null>(null);
+  const isFlushingRef = useRef(false);
+
+  const flushCloudChanges = useCallback(async () => {
+    if (flushTimerRef.current !== null) {
+      window.clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+
+    const user = firebaseUserRef.current;
+    if (!user || !cloudReadyRef.current || isFlushingRef.current) return;
+
+    const bannerIdsToSave = [...pendingBannersRef.current];
+    const shouldSaveCatalog = pendingCatalogRef.current;
+    if (bannerIdsToSave.length === 0 && !shouldSaveCatalog) return;
+
+    pendingBannersRef.current.clear();
+    pendingCatalogRef.current = false;
+    isFlushingRef.current = true;
+    setCloudSyncing(true);
+    setCloudError(false);
+
+    try {
+      for (const id of bannerIdsToSave) {
+        const snapshotState = bannersRef.current[id];
+        await saveBannerToFirestore(user.uid, id, snapshotState);
+        lastSyncedBannerJsonRef.current[id] = serializeBannerState(snapshotState);
       }
-    });
-    return () => unsubscribe();
+
+      if (shouldSaveCatalog) {
+        const snapshotCatalog = customCatalogRef.current;
+        await saveCatalogSettingsToFirestore(user.uid, snapshotCatalog);
+        lastSyncedCatalogJsonRef.current = serializeCatalogStore(snapshotCatalog);
+      }
+    } catch {
+      for (const id of bannerIdsToSave) pendingBannersRef.current.add(id);
+      if (shouldSaveCatalog) pendingCatalogRef.current = true;
+      setCloudError(true);
+    } finally {
+      isFlushingRef.current = false;
+      setCloudSyncing(false);
+
+      // If more changes arrived while flushing, schedule another quick flush
+      if (pendingBannersRef.current.size > 0 || pendingCatalogRef.current) {
+        flushTimerRef.current = window.setTimeout(() => {
+          void flushCloudChanges();
+        }, 800);
+      }
+    }
   }, []);
+
+  const scheduleCloudFlush = useCallback(() => {
+    if (flushTimerRef.current !== null) {
+      window.clearTimeout(flushTimerRef.current);
+    }
+    flushTimerRef.current = window.setTimeout(() => {
+      void flushCloudChanges();
+    }, 800);
+  }, [flushCloudChanges]);
+
+  useEffect(() => {
+    let unsubCloud: (() => void) | null = null;
+
+    const unsubAuth = onAuthStateChanged(auth, (u) => {
+      if (unsubCloud) {
+        unsubCloud();
+        unsubCloud = null;
+      }
+      if (flushTimerRef.current !== null) {
+        window.clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+
+      pendingBannersRef.current.clear();
+      pendingCatalogRef.current = false;
+      lastSyncedBannerJsonRef.current = {};
+      lastSyncedCatalogJsonRef.current = '';
+      cloudReadyRef.current = false;
+      setCloudError(false);
+      setFirebaseUser(u);
+
+      if (!u) {
+        setCloudSyncing(false);
+        return;
+      }
+
+      setCloudSyncing(true);
+      unsubCloud = subscribeToUserCloudData(u.uid, {
+        onBannerSnapshot: (bannerId, remoteData, meta) => {
+          if (meta.hasPendingWrites) return;
+          if (!remoteData) return;
+
+          const remoteJson = serializeBannerState(remoteData);
+          if (pendingBannersRef.current.has(bannerId)) return;
+
+          lastSyncedBannerJsonRef.current[bannerId] = remoteJson;
+          if (remoteJson !== serializeBannerState(bannersRef.current[bannerId])) {
+            setBanners((prev) => ({ ...prev, [bannerId]: remoteData }));
+          }
+        },
+        onCatalogSnapshot: (remoteCatalog, meta) => {
+          if (meta.hasPendingWrites) return;
+          if (!remoteCatalog) return;
+
+          const remoteJson = serializeCatalogStore(remoteCatalog);
+          if (pendingCatalogRef.current) return;
+
+          lastSyncedCatalogJsonRef.current = remoteJson;
+          if (remoteJson !== serializeCatalogStore(customCatalogRef.current)) {
+            setCustomCatalog(remoteCatalog);
+          }
+        },
+        onInitialSyncReady: (hasAnyCloudData) => {
+          cloudReadyRef.current = true;
+
+          if (!hasAnyCloudData) {
+            // Brand-new cloud account: upload existing local state if any
+            const currentBanners = bannersRef.current;
+            const currentCatalog = customCatalogRef.current;
+            const hasLocalData =
+              BANNER_ORDER.some(
+                (id) => currentBanners[id].drops.length > 0 || currentBanners[id].emptyPulls > 0
+              ) ||
+              currentCatalog.customItems.length > 0 ||
+              Object.keys(currentCatalog.iconOverrides).length > 0 ||
+              Object.keys(currentCatalog.itemOverrides ?? {}).length > 0 ||
+              (currentCatalog.ignoredSyncIds?.length ?? 0) > 0;
+
+            if (hasLocalData) {
+              for (const id of BANNER_ORDER) pendingBannersRef.current.add(id);
+              pendingCatalogRef.current = true;
+              void flushCloudChanges();
+              return;
+            }
+          }
+
+          for (const id of BANNER_ORDER) {
+            if (!lastSyncedBannerJsonRef.current[id]) {
+              lastSyncedBannerJsonRef.current[id] = serializeBannerState(bannersRef.current[id]);
+            }
+          }
+          if (!lastSyncedCatalogJsonRef.current) {
+            lastSyncedCatalogJsonRef.current = serializeCatalogStore(customCatalogRef.current);
+          }
+          setCloudSyncing(false);
+        },
+        onError: () => {
+          setCloudError(true);
+          setCloudSyncing(false);
+        },
+      });
+    });
+
+    return () => {
+      if (unsubCloud) unsubCloud();
+      unsubAuth();
+      if (flushTimerRef.current !== null) {
+        window.clearTimeout(flushTimerRef.current);
+      }
+    };
+  }, [flushCloudChanges]);
+
+  useEffect(() => {
+    if (!firebaseUser || !cloudReadyRef.current) return;
+    let changed = false;
+    for (const id of BANNER_ORDER) {
+      const nextJson = serializeBannerState(banners[id]);
+      if (nextJson !== lastSyncedBannerJsonRef.current[id]) {
+        pendingBannersRef.current.add(id);
+        changed = true;
+      }
+    }
+    if (changed) {
+      scheduleCloudFlush();
+    }
+  }, [banners, firebaseUser, scheduleCloudFlush]);
+
+  useEffect(() => {
+    if (!firebaseUser || !cloudReadyRef.current) return;
+    const nextJson = serializeCatalogStore(customCatalog);
+    if (nextJson !== lastSyncedCatalogJsonRef.current) {
+      pendingCatalogRef.current = true;
+      scheduleCloudFlush();
+    }
+  }, [customCatalog, firebaseUser, scheduleCloudFlush]);
+
+  useEffect(() => {
+    const handlePageHide = () => {
+      if (pendingBannersRef.current.size > 0 || pendingCatalogRef.current) {
+        void flushCloudChanges();
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        handlePageHide();
+      }
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [flushCloudChanges]);
 
   const handleManualCloudSync = async () => {
     if (!firebaseUser) {
+      setCloudError(false);
       try {
         await signInWithGoogle();
-      } catch (err) {
-        setCloudMessage(err instanceof Error ? err.message : 'Ошибка входа');
+      } catch {
+        setCloudError(true);
       }
       return;
     }
 
+    if (flushTimerRef.current !== null) {
+      window.clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+    pendingBannersRef.current.clear();
+    pendingCatalogRef.current = false;
+
     setCloudSyncing(true);
+    setCloudError(false);
     try {
       await saveUserDataToFirestore(firebaseUser.uid, banners, customCatalog);
-      setCloudMessage('Успешно сохранено в облако');
-      window.setTimeout(() => setCloudMessage(null), 3000);
-    } catch (err) {
-      setCloudMessage(err instanceof Error ? err.message : 'Ошибка сохранения');
+      for (const id of BANNER_ORDER) {
+        lastSyncedBannerJsonRef.current[id] = serializeBannerState(banners[id]);
+      }
+      lastSyncedCatalogJsonRef.current = serializeCatalogStore(customCatalog);
+    } catch {
+      setCloudError(true);
     } finally {
       setCloudSyncing(false);
     }
@@ -790,9 +1060,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B101B] text-[#F1F5F9] flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Top Bar: strict 3-zone single-row contract */}
-      <header className="border-b border-[#1E293B] bg-[#0B101B]/95 sticky top-0 z-30 backdrop-blur-sm">
+      <header className="border-b border-line bg-canvas/95 sticky top-0 z-30 backdrop-blur-sm">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           <a
             href="#top"
@@ -800,65 +1070,68 @@ export default function App() {
               e.preventDefault();
               setActiveTab('banners');
             }}
-            className="text-lg font-semibold tracking-tight text-[#F1F5F9] whitespace-nowrap shrink-0"
+            className="inline-flex items-baseline gap-2 text-lg font-semibold tracking-tight text-ink whitespace-nowrap shrink-0"
           >
-            Архив молитв
+            <span>Архив молитв</span>
+            <span className="text-[11px] font-mono-nums font-normal text-ink-subtle">
+              v{__APP_VERSION__}
+            </span>
           </a>
 
-          <nav
-            aria-label="Разделы приложения"
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
-          >
-            <button
-              type="button"
-              onClick={() => setActiveTab('banners')}
-              className={`py-5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'banners'
-                  ? 'border-amber-400 text-[#F1F5F9]'
-                  : 'border-transparent text-[#94A3B8] hover:text-[#F1F5F9]'
-              }`}
-            >
-              Баннеры
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('statistics')}
-              className={`py-5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'statistics'
-                  ? 'border-amber-400 text-[#F1F5F9]'
-                  : 'border-transparent text-[#94A3B8] hover:text-[#F1F5F9]'
-              }`}
-            >
-              Статистика
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('catalog')}
-              className={`py-5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'catalog'
-                  ? 'border-amber-400 text-[#F1F5F9]'
-                  : 'border-transparent text-[#94A3B8] hover:text-[#F1F5F9]'
-              }`}
-            >
-              Каталог и иконки
-            </button>
+          <nav aria-label="Разделы приложения" className="hidden md:block">
+            <NavTabs
+              size="header"
+              value={activeTab}
+              onChange={setActiveTab}
+              items={[
+                { key: 'banners', label: 'Баннеры' },
+                { key: 'statistics', label: 'Статистика' },
+                { key: 'catalog', label: 'Каталог и иконки' },
+              ]}
+            />
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Настройки"
+              title="Настройки"
+              className="p-2 rounded-lg bg-surface border border-line text-ink-muted hover:text-ink hover:bg-control transition-colors cursor-pointer"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
             {firebaseUser ? (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleManualCloudSync}
                   disabled={cloudSyncing}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25 cursor-pointer disabled:opacity-50"
-                  title="Сохранить в облако Firebase"
+                  className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 transition-colors ${
+                    cloudError
+                      ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
+                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
+                  }`}
+                  title={
+                    cloudError
+                      ? 'Не удалось синхронизировать с облаком. Нажмите, чтобы повторить.'
+                      : cloudSyncing
+                        ? 'Сохранение изменений в облако...'
+                        : 'Изменения сохраняются в облако автоматически. Нажмите для полной синхронизации.'
+                  }
                 >
-                  <Cloud className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-pulse' : ''}`} />
-                  <span>{cloudSyncing ? 'Сохранение...' : 'Облако'}</span>
+                  {cloudSyncing ? (
+                    <Cloud className="w-3.5 h-3.5 animate-pulse" />
+                  ) : (
+                    <CloudCheck className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {cloudError ? 'Повторить' : cloudSyncing ? 'Сохранение...' : 'В облаке'}
+                  </span>
                 </button>
 
-                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#121927] border border-[#1E293B] text-xs text-[#CBD5E1]">
+                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-xs text-ink-body">
                   {firebaseUser.photoURL ? (
                     <img
                       src={firebaseUser.photoURL}
@@ -866,7 +1139,7 @@ export default function App() {
                       className="w-5 h-5 rounded-full object-cover"
                     />
                   ) : (
-                    <UserIcon className="w-4 h-4 text-amber-300" />
+                    <UserIcon className="w-4 h-4 text-accent-hover" />
                   )}
                   <span className="max-w-[120px] truncate hidden md:inline">
                     {firebaseUser.displayName || firebaseUser.email}
@@ -886,7 +1159,7 @@ export default function App() {
                 type="button"
                 onClick={handleManualCloudSync}
                 disabled={cloudSyncing}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-400 text-[#0B101B] hover:bg-amber-300 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-accent text-canvas hover:bg-accent-hover transition-colors cursor-pointer"
               >
                 <UserIcon className="w-4 h-4" />
                 <span>Войти через Google</span>
@@ -896,7 +1169,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setImportModalOpen(true)}
-              className="hidden md:inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-medium bg-[#121927] border border-[#1E293B] text-[#CBD5E1] hover:text-[#F1F5F9] hover:bg-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden md:inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-medium bg-surface border border-line text-ink-body hover:text-ink hover:bg-control transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Импорт и копия
             </button>
@@ -906,7 +1179,7 @@ export default function App() {
 
       <main className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
         {/* Mobile navigation */}
-        <div className="flex md:hidden items-center gap-1 p-1 rounded-lg bg-[#121927] border border-[#1E293B] overflow-x-auto">
+        <div className="flex md:hidden items-center gap-1 p-1 rounded-lg bg-surface border border-line overflow-x-auto">
           {(
             [
               { key: 'banners', label: 'Баннеры' },
@@ -920,8 +1193,8 @@ export default function App() {
               onClick={() => setActiveTab(t.key)}
               className={`flex-1 py-2 px-3 rounded-md text-xs font-medium whitespace-nowrap ${
                 activeTab === t.key
-                  ? 'bg-[#1E293B] text-[#F1F5F9]'
-                  : 'text-[#94A3B8]'
+                  ? 'bg-control text-ink'
+                  : 'text-ink-muted'
               }`}
             >
               {t.label}
@@ -930,19 +1203,19 @@ export default function App() {
           <button
             type="button"
             onClick={() => setImportModalOpen(true)}
-            className="py-2 px-3 rounded-md text-xs font-medium text-[#94A3B8] whitespace-nowrap"
+            className="py-2 px-3 rounded-md text-xs font-medium text-ink-muted whitespace-nowrap"
           >
             Импорт
           </button>
         </div>
 
         {catalogError && (
-          <div className="rounded-lg bg-[#121927] border border-amber-500/30 px-4 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-3">
+          <div className="rounded-lg bg-surface border border-amber-500/30 px-4 py-2.5 text-xs text-accent-text flex items-center justify-between gap-3">
             <span>{catalogError}</span>
             <button
               type="button"
               onClick={() => setReloadNonce((n) => n + 1)}
-              className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 text-accent-hover hover:text-accent-text shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Обновить
@@ -952,66 +1225,128 @@ export default function App() {
 
         {activeTab === 'banners' && (
           <>
-            {/* 5-Banner Strip */}
-            <section
-              aria-label="Счётчики по 5 баннерам"
-              className="rounded-xl bg-[#121927] border border-[#1E293B] overflow-hidden"
-            >
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#1E293B]">
-                {BANNER_ORDER.map((id) => {
+            {/* Visible Banners Strip */}
+            <section aria-label="Счётчики по баннерам">
+              <div
+                className={`grid gap-2.5 ${
+                  visibleBanners.length === 1
+                    ? 'grid-cols-1'
+                    : visibleBanners.length === 2
+                      ? 'grid-cols-1 sm:grid-cols-2'
+                      : visibleBanners.length === 3
+                        ? 'grid-cols-1 sm:grid-cols-3'
+                        : visibleBanners.length === 4
+                          ? 'grid-cols-2 lg:grid-cols-4'
+                          : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+                }`}
+              >
+                {visibleBanners.map((id) => {
                   const meta = BANNER_META[id];
                   const stat = bannerStats[id];
                   const active = selectedBanner === id;
-                  const pct5 = Math.min(100, Math.round((stat.pity5Now / meta.hardPity5) * 100));
+
+                  const has5 = meta.has5Star;
+                  const softPct = has5 ? (meta.softPity5 / meta.hardPity5) * 100 : 100;
+                  const fillPct = has5
+                    ? Math.min(100, (stat.pity5Now / meta.hardPity5) * 100)
+                    : Math.min(100, (stat.pity4Now / meta.hardPity4) * 100);
+                  const baseFillPct = has5 ? Math.min(fillPct, softPct) : fillPct;
+                  const softZonePct = has5 ? Math.max(0, fillPct - softPct) : 0;
+
+                  const bannerTitleSizeClass =
+                    visibleBanners.length === 1
+                      ? 'text-base sm:text-lg lg:text-xl'
+                      : visibleBanners.length === 2
+                        ? 'text-sm sm:text-base lg:text-lg'
+                        : visibleBanners.length === 3
+                          ? 'text-sm lg:text-base'
+                          : visibleBanners.length === 4
+                            ? 'text-xs sm:text-sm'
+                            : 'text-xs';
 
                   return (
                     <button
                       key={id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => {
                         setSelectedBanner(id);
                         setEditingEmptyPulls(false);
                         setVisibleLimit(80);
                       }}
-                      className={`p-4 text-left transition-colors cursor-pointer ${
-                        active ? 'bg-[#1A2438]' : 'hover:bg-[#172031]'
+                      className={`relative rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between ${
+                        active
+                          ? 'bg-surface-active border-accent ring-1 ring-amber-400/50 shadow-[0_8px_24px_-12px_rgba(251,191,36,0.5)]'
+                          : 'bg-surface/85 border-line opacity-75 hover:opacity-100 hover:bg-surface-hover hover:border-line-strong'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2 min-h-[2.25rem]">
                         <span
-                          className={`text-xs font-semibold truncate ${
-                            active ? 'text-[#F1F5F9]' : 'text-[#CBD5E1]'
+                          className={`${bannerTitleSizeClass} font-semibold leading-snug line-clamp-2 ${
+                            active ? 'text-accent-hover' : 'text-ink-body'
                           }`}
                         >
-                          {meta.shortTitle}
+                          {meta.title}
                         </span>
-                        <span className="font-mono-nums text-[11px] text-[#64748B] shrink-0">
-                          Всего {stat.totalPulls}
-                        </span>
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="w-2 h-2 rounded-full bg-accent shrink-0 mt-1.5 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+                          />
+                        )}
                       </div>
 
-                      <div className="mt-2.5 flex items-baseline justify-between gap-2 font-mono-nums">
-                        <div>
-                          <span className="text-[11px] text-[#94A3B8] mr-1">4★</span>
-                          <span className="text-base font-semibold text-purple-300">
-                            {stat.pity4Now}
-                          </span>
-                          <span className="text-[11px] text-[#64748B]">/{meta.hardPity4}</span>
+                      <div>
+                        <div className="mt-2.5 flex items-baseline justify-between gap-2 font-mono-nums">
+                          <div>
+                            <span className="text-[11px] text-ink-muted mr-1">4★</span>
+                            <span className="text-base font-semibold text-rarity-4">
+                              {stat.pity4Now}
+                            </span>
+                            <span className="text-[11px] text-ink-subtle">/{meta.hardPity4}</span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-ink-muted mr-1">5★</span>
+                            <span
+                              className={`text-base font-semibold ${
+                                has5 && stat.pity5Now >= meta.softPity5
+                                  ? 'text-orange-400'
+                                  : 'text-accent-hover'
+                              }`}
+                            >
+                              {stat.pity5Now}
+                            </span>
+                            <span className="text-[11px] text-ink-subtle">/{meta.hardPity5}</span>
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-[11px] text-[#94A3B8] mr-1">5★</span>
-                          <span className="text-base font-semibold text-amber-300">
-                            {stat.pity5Now}
-                          </span>
-                          <span className="text-[11px] text-[#64748B]">/{meta.hardPity5}</span>
-                        </div>
-                      </div>
 
-                      <div className="mt-2 h-1 rounded-full bg-[#0B101B] overflow-hidden">
-                        <div
-                          className="h-full bg-amber-400/80 transition-all duration-200"
-                          style={{ width: `${pct5}%` }}
-                        />
+                        <div className="relative mt-2.5 h-1.5 rounded-full bg-canvas">
+                          <div className="relative h-full w-full rounded-full overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-200 ${
+                                has5 ? 'bg-accent/90' : 'bg-purple-400/80'
+                              }`}
+                              style={{ width: `${baseFillPct}%` }}
+                            />
+                            {has5 && softZonePct > 0 && (
+                              <div
+                                className="absolute top-0 bottom-0 bg-gradient-to-r from-orange-500 to-rose-500 transition-all duration-200"
+                                style={{
+                                  left: `${softPct}%`,
+                                  width: `${softZonePct}%`,
+                                }}
+                              />
+                            )}
+                          </div>
+                          {has5 && (
+                            <div
+                              aria-hidden="true"
+                              title={`Софт-гарант: ${meta.softPity5}`}
+                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[2px] h-3 rounded-full bg-ink-soft/80 pointer-events-none"
+                              style={{ left: `${softPct}%` }}
+                            />
+                          )}
+                        </div>
                       </div>
                     </button>
                   );
@@ -1021,11 +1356,11 @@ export default function App() {
 
             {/* Empty Start Banner if completely fresh */}
             {!hasAnyData && (
-              <section className="rounded-xl bg-[#121927] border border-[#1E293B] p-8 text-center space-y-4">
-                <h1 className="text-xl font-semibold text-[#F1F5F9] text-balance">
+              <section className="rounded-xl bg-surface border border-line p-8 text-center space-y-4">
+                <h1 className="text-xl font-semibold text-ink text-balance">
                   Учёт круток и гаранта готов к работе
                 </h1>
-                <p className="text-sm text-[#94A3B8] max-w-xl mx-auto">
+                <p className="text-sm text-ink-muted max-w-xl mx-auto">
                   Вы можете сразу загрузить демонстрационный пример (похожий на вашу таблицу), вставить столбцы из Google Таблицы или добавить первую запись вручную.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -1033,14 +1368,14 @@ export default function App() {
                     type="button"
                     disabled={catalogLoading}
                     onClick={handleLoadDemo}
-                    className="px-4 py-2.5 rounded-lg bg-amber-400 text-[#0B101B] text-xs font-semibold hover:bg-amber-300 disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2.5 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
                   >
                     {catalogLoading ? 'Загрузка каталога…' : 'Загрузить демо-пример'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setImportModalOpen(true)}
-                    className="px-4 py-2.5 rounded-lg bg-[#1E293B] text-[#F1F5F9] text-xs font-medium hover:bg-[#2A3950] cursor-pointer"
+                    className="px-4 py-2.5 rounded-lg bg-control text-ink text-xs font-medium hover:bg-control-hover cursor-pointer"
                   >
                     Вставить из Google Таблицы
                   </button>
@@ -1050,7 +1385,7 @@ export default function App() {
                       setEditingRow(null);
                       setAddModalOpen(true);
                     }}
-                    className="px-4 py-2.5 rounded-lg border border-[#334155] text-[#E2E8F0] text-xs font-medium hover:bg-[#172031] cursor-pointer"
+                    className="px-4 py-2.5 rounded-lg border border-line-strong text-ink-soft text-xs font-medium hover:bg-surface-hover cursor-pointer"
                   >
                     Добавить первую запись
                   </button>
@@ -1058,24 +1393,19 @@ export default function App() {
               </section>
             )}
 
-            {/* Centered Selected Banner Title */}
-            <h1 className="text-center text-lg sm:text-xl font-semibold text-[#F1F5F9]">
-              {activeMeta.title}
-            </h1>
-
             {/* Minimalist Pity Counters & Paired +/- Control on Left, Add Drop on Right */}
-            <section className="rounded-xl bg-[#121927] border border-[#1E293B] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+            <section className="rounded-xl bg-surface border border-line px-5 py-4 flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="h-11 inline-flex items-center gap-2.5 px-4 rounded-lg bg-purple-500/[0.08] border border-purple-400/35 whitespace-nowrap">
-                  <span className="text-xs font-medium text-purple-300/80">4★</span>
+                  <span className="text-xs font-medium text-rarity-4/80">4★</span>
                   <span className="font-mono-nums text-base font-semibold text-purple-200">
                     {activeStat.pity4Now} / {activeMeta.hardPity4}
                   </span>
                 </div>
 
-                <div className="h-11 inline-flex items-center gap-2.5 px-4 rounded-lg bg-amber-500/[0.08] border border-amber-400/40 whitespace-nowrap">
-                  <span className="text-xs font-medium text-amber-300/80">5★</span>
-                  <span className="font-mono-nums text-base font-semibold text-amber-200">
+                <div className="h-11 inline-flex items-center gap-2.5 px-4 rounded-lg bg-amber-500/[0.08] border border-accent/40 whitespace-nowrap">
+                  <span className="text-xs font-medium text-accent-hover/80">5★</span>
+                  <span className="font-mono-nums text-base font-semibold text-accent-text">
                     {activeStat.pity5Now} / {activeMeta.hardPity5}
                   </span>
                 </div>
@@ -1106,38 +1436,38 @@ export default function App() {
                       }}
                       title="Прибавить или убавить пустые крутки (например 5 или -5)"
                       aria-label="Прибавить или убавить пустые крутки"
-                      className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-[#1E293B] bg-[#0B101B] text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1E293B] shrink-0 cursor-pointer transition-colors"
+                      className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-line bg-canvas text-ink-muted hover:text-ink hover:bg-control shrink-0 cursor-pointer transition-colors"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
+                    <NumberInput
+                      mode="signed"
+                      widthClassName="w-24"
+                      className="border-accent/60"
                       autoFocus
                       value={emptyPullsDraft}
-                      onChange={(e) => setEmptyPullsDraft(e.target.value)}
+                      onValueChange={setEmptyPullsDraft}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleSaveManualEmptyPulls();
                         if (e.key === 'Escape') setEditingEmptyPulls(false);
                       }}
                       placeholder="+5 / -5"
                       aria-label="На сколько изменить счётчик (например 5 или -5)"
-                      className="w-24 h-11 px-3 rounded-lg bg-[#0B101B] border border-amber-400/60 text-sm font-mono-nums text-center text-[#F1F5F9] placeholder:text-[#64748B]"
                     />
                     <button
                       type="button"
                       onClick={handleSaveManualEmptyPulls}
-                      className="h-11 px-4 rounded-lg bg-amber-400 text-[#0B101B] text-sm font-semibold whitespace-nowrap cursor-pointer"
+                      className="h-11 px-4 rounded-lg bg-accent text-canvas text-sm font-semibold whitespace-nowrap cursor-pointer"
                     >
                       Ок
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingEmptyPulls(false)}
-                      className="h-11 px-3.5 rounded-lg bg-[#1E293B] text-sm text-[#E2E8F0] whitespace-nowrap cursor-pointer"
+                      className="h-11 px-3.5 rounded-lg bg-control text-sm text-ink-soft whitespace-nowrap cursor-pointer"
                     >
                       Отмена
                     </button>
@@ -1151,7 +1481,7 @@ export default function App() {
                   setEditingRow(null);
                   setAddModalOpen(true);
                 }}
-                className="h-11 inline-flex items-center gap-1.5 px-4 rounded-lg text-sm font-semibold bg-amber-400 text-[#0B101B] hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-11 inline-flex items-center gap-1.5 px-4 rounded-lg text-sm font-semibold bg-accent text-canvas hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Добавить дроп
@@ -1159,26 +1489,26 @@ export default function App() {
             </section>
 
             {/* Toolbar for Banner History */}
-            <section className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+            <section className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
               <SearchInput
                 value={searchQuery}
                 onChange={setSearchQuery}
-                placeholder="Поиск в истории этого баннера..."
+                placeholder="Поиск по баннеру..."
               />
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <RankFilterToggle value={rankFilter} onChange={setRankFilter} />
 
                 <KindFilterToggle value={kindFilter} onChange={setKindFilter} />
 
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[#121927] border border-[#1E293B]">
+                <div className="flex items-center gap-1 p-1 rounded-lg bg-surface border border-line">
                   <button
                     type="button"
                     onClick={() => setSortMode('newest')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                       sortMode === 'newest'
-                        ? 'bg-[#1E293B] text-[#F1F5F9]'
-                        : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                        ? 'bg-control text-ink'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
@@ -1187,10 +1517,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setSortMode('oldest')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                       sortMode === 'oldest'
-                        ? 'bg-[#1E293B] text-[#F1F5F9]'
-                        : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                        ? 'bg-control text-ink'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
@@ -1198,14 +1528,14 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[#121927] border border-[#1E293B]">
+                <div className="flex items-center gap-1 p-1 rounded-lg bg-surface border border-line">
                   <button
                     type="button"
                     onClick={() => setDisplayMode('flat')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
                       displayMode === 'flat'
-                        ? 'bg-[#1E293B] text-[#F1F5F9]'
-                        : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                        ? 'bg-control text-ink'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     <List className="w-3.5 h-3.5" />
@@ -1214,10 +1544,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setDisplayMode('cycles')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
                       displayMode === 'cycles'
-                        ? 'bg-[#1E293B] text-[#F1F5F9]'
-                        : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                        ? 'bg-control text-ink'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     <Layers className="w-3.5 h-3.5" />
@@ -1229,8 +1559,8 @@ export default function App() {
 
             {/* History Table / Cycles */}
             {activeStat.rows.length === 0 ? (
-              <section className="rounded-xl bg-[#121927] border border-[#1E293B] p-8 text-center space-y-3">
-                <p className="text-sm text-[#CBD5E1]">
+              <section className="rounded-xl bg-surface border border-line p-8 text-center space-y-3">
+                <p className="text-sm text-ink-body">
                   В баннере «{activeMeta.title}» пока нет записей выпадений.
                 </p>
                 <div className="flex flex-wrap justify-center gap-2.5">
@@ -1240,25 +1570,25 @@ export default function App() {
                       setEditingRow(null);
                       setAddModalOpen(true);
                     }}
-                    className="px-4 py-2 rounded-lg bg-amber-400 text-[#0B101B] text-xs font-semibold hover:bg-amber-300 cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover cursor-pointer"
                   >
                     Добавить выпадение
                   </button>
                   <button
                     type="button"
                     onClick={() => setImportModalOpen(true)}
-                    className="px-4 py-2 rounded-lg bg-[#1E293B] text-[#F1F5F9] text-xs font-medium hover:bg-[#2A3950] cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-control text-ink text-xs font-medium hover:bg-control-hover cursor-pointer"
                   >
                     Вставить из таблицы
                   </button>
                 </div>
               </section>
             ) : displayMode === 'flat' ? (
-              <section className="rounded-xl bg-[#121927] border border-[#1E293B] overflow-hidden">
+              <section className="rounded-xl bg-surface border border-line overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#1E293B] bg-[#0E1522] text-xs font-medium text-[#94A3B8]">
+                      <tr className="border-b border-line bg-surface-sub text-xs font-medium text-ink-muted">
                         <th className="py-3 pl-3 pr-2 w-12 text-right whitespace-nowrap">
                           Гарант
                         </th>
@@ -1267,31 +1597,31 @@ export default function App() {
                         </th>
                         <th className="py-3 pl-3 pr-3">Персонаж / Оружие</th>
                         <th className="py-3 px-3 whitespace-nowrap hidden sm:table-cell">
-                          Копия
+                          Количество
                         </th>
                         <th className="py-3 pl-2 pr-4 text-right whitespace-nowrap">Действия</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E293B]/70 text-sm">
+                    <tbody className="divide-y divide-line/70 text-sm">
                       {filteredRows.slice(0, visibleLimit).map((row) => (
                         <tr
                           key={row.id}
                           className={`transition-colors ${
                             row.item.rank === 5
                               ? 'bg-amber-500/[0.05] hover:bg-amber-500/[0.09]'
-                              : 'hover:bg-[#172031]'
+                              : 'hover:bg-surface-hover'
                           }`}
                         >
                           <td className="py-2.5 pl-3 pr-2 w-12 text-right whitespace-nowrap font-mono-nums">
                             <span
                               className={`text-sm font-semibold ${
-                                row.item.rank === 5 ? 'text-amber-300' : 'text-purple-300'
+                                row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
                               }`}
                             >
                               {row.pityCount}
                             </span>
                           </td>
-                          <td className="py-2.5 px-2 w-14 text-right whitespace-nowrap font-mono-nums text-xs text-[#94A3B8]">
+                          <td className="py-2.5 px-2 w-14 text-right whitespace-nowrap font-mono-nums text-xs text-ink-muted">
                             {row.totalPull}
                           </td>
                           <td className="py-2.5 pl-3 pr-3">
@@ -1300,12 +1630,12 @@ export default function App() {
                               <div className="min-w-0">
                                 <div
                                   className={`font-medium truncate ${
-                                    row.item.rank === 5 ? 'text-amber-200' : 'text-[#F1F5F9]'
+                                    row.item.rank === 5 ? 'text-accent-text' : 'text-ink'
                                   }`}
                                 >
                                   {row.item.name}
                                 </div>
-                                <div className="text-xs text-[#94A3B8] flex items-center gap-1.5">
+                                <div className="text-xs text-ink-muted flex items-center gap-1.5">
                                   <span>
                                     {row.item.kind === 'character' ? 'Персонаж' : 'Оружие'} ·{' '}
                                     {row.item.rank}★
@@ -1313,14 +1643,14 @@ export default function App() {
                                   {row.note && (
                                     <>
                                       <span aria-hidden="true">·</span>
-                                      <span className="truncate text-[#CBD5E1]">{row.note}</span>
+                                      <span className="truncate text-ink-body">{row.note}</span>
                                     </>
                                   )}
                                 </div>
                               </div>
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap font-mono-nums text-xs text-[#94A3B8] hidden sm:table-cell">
+                          <td className="py-2.5 px-3 whitespace-nowrap font-mono-nums text-xs text-ink-muted hidden sm:table-cell">
                             {formatConstellationOrRefinement(
                               row.item.kind,
                               row.occurrenceNumber
@@ -1335,7 +1665,7 @@ export default function App() {
                                   setAddModalOpen(true);
                                 }}
                                 title="Редактировать"
-                                className="p-1.5 rounded-md text-[#64748B] hover:text-[#F1F5F9] hover:bg-[#1E293B] cursor-pointer"
+                                className="p-1.5 rounded-md text-ink-subtle hover:text-ink hover:bg-control cursor-pointer"
                               >
                                 <Pencil className="w-4 h-4" />
                               </button>
@@ -1343,7 +1673,7 @@ export default function App() {
                                 type="button"
                                 onClick={() => handleDeleteRow(row)}
                                 title="Удалить"
-                                className="p-1.5 rounded-md text-[#64748B] hover:text-rose-300 hover:bg-[#1E293B] cursor-pointer"
+                                className="p-1.5 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -1355,17 +1685,11 @@ export default function App() {
                   </table>
                 </div>
 
-                {filteredRows.length > visibleLimit && (
-                  <div className="p-3 border-t border-[#1E293B] bg-[#0E1522] text-center">
-                    <button
-                      type="button"
-                      onClick={() => setVisibleLimit((v) => v + 100)}
-                      className="px-4 py-2 rounded-lg bg-[#1E293B] text-xs font-medium text-[#E2E8F0] hover:bg-[#2A3950] cursor-pointer"
-                    >
-                      Показать ещё ({filteredRows.length - visibleLimit} осталось)
-                    </button>
-                  </div>
-                )}
+                <ShowMoreButton
+                  remainingCount={filteredRows.length - visibleLimit}
+                  onShowMore={() => setVisibleLimit((v) => v + 100)}
+                  variant="table-footer"
+                />
               </section>
             ) : (
               <div className="space-y-3">
@@ -1374,66 +1698,66 @@ export default function App() {
                   return (
                     <section
                       key={cycle.id}
-                      className="rounded-xl bg-[#121927] border border-[#1E293B] overflow-hidden"
+                      className="rounded-xl bg-surface border border-line overflow-hidden"
                     >
                       <button
                         type="button"
                         onClick={() => toggleCycleCollapse(cycle.id)}
-                        className="w-full px-4 py-3 bg-[#0E1522] flex items-center justify-between gap-3 text-left hover:bg-[#141D2E] cursor-pointer"
+                        className="w-full px-4 py-3 bg-surface-sub flex items-center justify-between gap-3 text-left hover:bg-surface-hover cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           {collapsed ? (
-                            <ChevronRight className="w-4 h-4 text-[#94A3B8] shrink-0" />
+                            <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
                           ) : (
-                            <ChevronDown className="w-4 h-4 text-[#94A3B8] shrink-0" />
+                            <ChevronDown className="w-4 h-4 text-ink-muted shrink-0" />
                           )}
                           {cycle.fiveStarRow && (
                             <CatalogIcon item={cycle.fiveStarRow.item} size="xs" />
                           )}
                           <span
                             className={`text-sm font-semibold truncate ${
-                              cycle.fiveStarRow ? 'text-amber-200' : 'text-[#F1F5F9]'
+                              cycle.fiveStarRow ? 'text-accent-text' : 'text-ink'
                             }`}
                           >
                             {cycle.title}
                           </span>
                         </div>
-                        <span className="font-mono-nums text-xs text-[#94A3B8] shrink-0">
+                        <span className="font-mono-nums text-xs text-ink-muted shrink-0">
                           {cycle.rows.length} · {cycle.pullsCount}
                         </span>
                       </button>
 
                       {!collapsed && cycle.rows.length > 0 && (
-                        <div className="divide-y divide-[#1E293B]/70">
+                        <div className="divide-y divide-line/70">
                           {cycle.rows.map((row) => (
                             <div
                               key={row.id}
-                              className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#172031]"
+                              className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-surface-hover"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <span
                                   className={`font-mono-nums text-sm font-semibold w-6 text-right shrink-0 ${
-                                    row.item.rank === 5 ? 'text-amber-300' : 'text-purple-300'
+                                    row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
                                   }`}
                                 >
                                   {row.pityCount}
                                 </span>
-                                <span className="font-mono-nums text-xs text-[#64748B] w-10 text-right shrink-0">
+                                <span className="font-mono-nums text-xs text-ink-subtle w-10 text-right shrink-0">
                                   {row.totalPull}
                                 </span>
                                 <CatalogIcon item={row.item} size="xs" />
                                 <span
                                   className={`text-sm truncate ${
                                     row.item.rank === 5
-                                      ? 'font-semibold text-amber-200'
-                                      : 'text-[#F1F5F9]'
+                                      ? 'font-semibold text-accent-text'
+                                      : 'text-ink'
                                   }`}
                                 >
                                   {row.item.name}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
-                                <span className="font-mono-nums text-xs text-[#94A3B8] hidden sm:inline">
+                                <span className="font-mono-nums text-xs text-ink-muted hidden sm:inline">
                                   {formatConstellationOrRefinement(
                                     row.item.kind,
                                     row.occurrenceNumber
@@ -1445,7 +1769,7 @@ export default function App() {
                                     setEditingRow(row);
                                     setAddModalOpen(true);
                                   }}
-                                  className="p-1.5 rounded text-[#64748B] hover:text-[#F1F5F9] cursor-pointer"
+                                  className="p-1.5 rounded text-ink-subtle hover:text-ink cursor-pointer"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
@@ -1515,16 +1839,16 @@ export default function App() {
       {undoSnapshot && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-40 rounded-lg bg-[#182234] border border-[#2C3B54] px-4 py-3 shadow-lg flex items-center gap-4 text-sm"
+          className="fixed bottom-5 right-5 z-40 rounded-lg bg-surface-active border border-line-strong px-4 py-3 shadow-lg flex items-center gap-4 text-sm"
         >
-          <span className="text-[#E2E8F0]">{undoSnapshot.label}</span>
+          <span className="text-ink-soft">{undoSnapshot.label}</span>
           <button
             type="button"
             onClick={() => {
               setBanners(undoSnapshot.banners);
               setUndoSnapshot(null);
             }}
-            className="text-amber-300 hover:text-amber-200 font-medium whitespace-nowrap cursor-pointer"
+            className="text-accent-hover hover:text-accent-text font-medium whitespace-nowrap cursor-pointer"
           >
             Отменить
           </button>
@@ -1586,6 +1910,24 @@ export default function App() {
           setCustomCatalog(createEmptyCustomCatalog());
         }}
         onClose={() => setImportModalOpen(false)}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        hiddenBanners={hiddenBanners}
+        onToggleBannerVisibility={(bannerId, nextVisible) => {
+          setHiddenBanners((prev) => {
+            const set = new Set(prev);
+            if (nextVisible) {
+              set.delete(bannerId);
+            } else {
+              if (BANNER_ORDER.length - set.size <= 1) return prev;
+              set.add(bannerId);
+            }
+            return [...set];
+          });
+        }}
+        onClose={() => setSettingsOpen(false)}
       />
     </div>
   );

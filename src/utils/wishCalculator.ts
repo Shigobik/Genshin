@@ -35,7 +35,7 @@ export const BANNER_META: Record<BannerId, BannerMeta> = {
     title: 'Молитва события персонажа',
     shortTitle: 'Персонаж',
     hardPity5: 90,
-    softPity5: 74,
+    softPity5: 75,
     hardPity4: 10,
     has5Star: true,
   },
@@ -44,7 +44,7 @@ export const BANNER_META: Record<BannerId, BannerMeta> = {
     title: 'Молитва события оружия',
     shortTitle: 'Оружие',
     hardPity5: 80,
-    softPity5: 63,
+    softPity5: 65,
     hardPity4: 10,
     has5Star: true,
   },
@@ -53,7 +53,7 @@ export const BANNER_META: Record<BannerId, BannerMeta> = {
     title: 'Стандартная молитва',
     shortTitle: 'Стандарт',
     hardPity5: 90,
-    softPity5: 74,
+    softPity5: 75,
     hardPity4: 10,
     has5Star: true,
   },
@@ -62,7 +62,7 @@ export const BANNER_META: Record<BannerId, BannerMeta> = {
     title: 'Молитва хроник',
     shortTitle: 'Хроники',
     hardPity5: 90,
-    softPity5: 74,
+    softPity5: 75,
     hardPity4: 10,
     has5Star: true,
   },
@@ -71,7 +71,7 @@ export const BANNER_META: Record<BannerId, BannerMeta> = {
     title: 'Молитва новичка',
     shortTitle: 'Новичок',
     hardPity5: 90,
-    softPity5: 74,
+    softPity5: 75,
     hardPity4: 10,
     has5Star: false,
   },
@@ -279,11 +279,13 @@ export function computeAllStatistics(
 }
 
 export function formatConstellationOrRefinement(kind: 'character' | 'weapon', count: number): string {
+  const safeCount = Math.max(1, count);
   if (kind === 'character') {
-    const c = Math.max(0, count - 1);
-    return c > 6 ? `C6 (+${c - 6})` : `C${c}`;
+    const c = Math.min(6, safeCount - 1);
+    return `C${c} / ${safeCount} шт`;
   }
-  return count > 5 ? `R5 (+${count - 5})` : `R${count}`;
+  const r = Math.min(5, safeCount);
+  return `R${r} / ${safeCount} шт`;
 }
 
 export function formatPityStatus(
@@ -293,12 +295,12 @@ export function formatPityStatus(
 ): { label: string; toneClass: string } {
   if (rank === 4) {
     if (pityCount <= 4) return { label: 'ранняя', toneClass: 'text-emerald-300' };
-    return { label: 'в гаранте', toneClass: 'text-purple-300' };
+    return { label: 'в гаранте', toneClass: 'text-rarity-4' };
   }
   const soft = BANNER_META[bannerId].softPity5;
   if (pityCount <= 35) return { label: 'очень ранняя', toneClass: 'text-emerald-300' };
   if (pityCount < soft) return { label: 'до софта', toneClass: 'text-sky-300' };
-  if (pityCount <= soft + 7) return { label: 'софт-гарант', toneClass: 'text-amber-300' };
+  if (pityCount <= soft + 7) return { label: 'софт-гарант', toneClass: 'text-accent-hover' };
   return { label: 'поздняя', toneClass: 'text-rose-300' };
 }
 
@@ -469,85 +471,90 @@ function levenshtein(a: string, b: string): number {
 export interface ParsedImportRow {
   lineNumber: number;
   rawLine: string;
-  pityCol: number | null;
   totalCol: number | null;
+  totalPull: number;
   rawName: string;
   step: number;
   matchedItem: CatalogItem | null;
   suggestions: CatalogItem[];
 }
 
-export function parseSheetText(rawText: string, catalog: CatalogItem[]): ParsedImportRow[] {
+export function parseSheetText(
+  rawText: string,
+  catalog: CatalogItem[],
+  options?: { baseTotal?: number }
+): ParsedImportRow[] {
   const lines = rawText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
 
   const parsed: ParsedImportRow[] = [];
+  const baseTotal = Math.max(0, Math.round(Number(options?.baseTotal) || 0));
   let prevTotal = 0;
 
   lines.forEach((line, idx) => {
-    // Support tab-separated (Google Sheets copy), semicolon, or multiple spaces
+    // Expect 2 columns: cumulative pull number + character/weapon name
     let parts = line.split('\t').map((p) => p.trim()).filter(Boolean);
     if (parts.length < 2) {
       parts = line.split(';').map((p) => p.trim()).filter(Boolean);
     }
     if (parts.length < 2) {
-      const match = line.match(/^(\d+)\s+(\d+)\s+(.+)$/);
-      if (match) {
-        parts = [match[1], match[2], match[3].trim()];
+      const m2 = line.match(/^(\d+)\s+(.+)$/);
+      if (m2) {
+        parts = [m2[1], m2[2].trim()];
       }
     }
 
-    let pityCol: number | null = null;
     let totalCol: number | null = null;
     let rawName = line;
 
-    if (parts.length >= 3 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
-      pityCol = Number(parts[0]);
-      totalCol = Number(parts[1]);
-      rawName = parts.slice(2).join(' ').trim();
-    } else if (parts.length === 2 && /^\d+$/.test(parts[0])) {
-      pityCol = Number(parts[0]);
-      rawName = parts[1].trim();
-    } else if (parts.length === 1 && /^\d+\s+.+$/.test(parts[0])) {
-      const m = parts[0].match(/^(\d+)\s+(.+)$/);
-      if (m) {
-        pityCol = Number(m[1]);
-        rawName = m[2].trim();
-      }
+    if (parts.length >= 2 && /^\d+$/.test(parts[0])) {
+      totalCol = Number(parts[0]);
+      rawName = parts.slice(1).join(' ').trim();
+    } else if (parts.length >= 2) {
+      rawName = parts[parts.length - 1].trim();
     }
 
-    // Skip obvious header rows
+    const { exact, suggestions } = findItemMatchByName(rawName, catalog);
+
+    // Skip obvious header rows (only when not matching a real catalog item)
     const headerCheck = normalizeNameKey(rawName);
     if (
-      headerCheck === 'имя' ||
-      headerCheck === 'название' ||
-      headerCheck === 'круток после гаранта' ||
-      headerCheck.startsWith('молитва ')
+      !exact &&
+      (headerCheck === 'имя' ||
+        headerCheck === 'название' ||
+        headerCheck === 'персонаж' ||
+        headerCheck === 'оружие' ||
+        headerCheck === 'круток после гаранта' ||
+        headerCheck === 'всего' ||
+        headerCheck === 'шаг' ||
+        headerCheck.startsWith('молитва события') ||
+        headerCheck === 'молитва хроник' ||
+        headerCheck === 'молитва новичка' ||
+        headerCheck === 'стандартная молитва')
     ) {
       return;
+    }
+
+    if (parsed.length === 0 && baseTotal > 0 && totalCol !== null && totalCol > baseTotal) {
+      prevTotal = baseTotal;
     }
 
     let step: number;
     if (totalCol !== null && totalCol > prevTotal) {
       step = totalCol - prevTotal;
       prevTotal = totalCol;
-    } else if (pityCol !== null && pityCol > 0) {
-      step = pityCol;
-      prevTotal += step;
     } else {
       step = 1;
       prevTotal += 1;
     }
 
-    const { exact, suggestions } = findItemMatchByName(rawName, catalog);
-
     parsed.push({
       lineNumber: idx + 1,
       rawLine: line,
-      pityCol,
       totalCol,
+      totalPull: prevTotal,
       rawName,
       step,
       matchedItem: exact,

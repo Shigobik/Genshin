@@ -1,3 +1,7 @@
+declare global {
+  const __APP_VERSION__: string;
+}
+
 export type BannerId = 'character' | 'weapon' | 'standard' | 'chronicled' | 'beginner';
 
 export type ItemKind = 'character' | 'weapon';

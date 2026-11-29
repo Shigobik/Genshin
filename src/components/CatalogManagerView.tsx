@@ -12,11 +12,13 @@ import {
 import type { CatalogItem, ItemKind, ItemOverride, ItemRank } from '../types/wish';
 import { compressImageFileToDataUrl, normalizeNameKey } from '../utils/wishCalculator';
 import {
+  CatalogIcon,
   KindFilterToggle,
   RankFilterToggle,
   SearchInput,
-} from './CatalogFilterControls';
-import { CatalogIcon } from './CatalogIcon';
+  ShowMoreButton,
+  useBodyScrollLock,
+} from './UiControls';
 
 interface CatalogManagerViewProps {
   catalog: CatalogItem[];
@@ -71,6 +73,11 @@ export function CatalogManagerView({
   const [search, setSearch] = useState('');
   const [rankFilter, setRankFilter] = useState<'all' | 5 | 4>('all');
   const [kindFilter, setKindFilter] = useState<'all' | 'character' | 'weapon'>('all');
+  const [visibleLimit, setVisibleLimit] = useState(120);
+
+  useEffect(() => {
+    setVisibleLimit(120);
+  }, [search, rankFilter, kindFilter]);
 
   // Shared Create / Edit modal state
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
@@ -83,6 +90,8 @@ export function CatalogManagerView({
 
   const isModalOpen = editingItem !== null || createModalOpen;
   const isEditMode = editingItem !== null;
+
+  useBodyScrollLock(isModalOpen);
 
   useEffect(() => {
     if (!createModalOpen) return;
@@ -201,12 +210,12 @@ export function CatalogManagerView({
   return (
     <div className="space-y-5">
       {/* Header bar */}
-      <section className="rounded-xl bg-[#121927] border border-[#1E293B] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-xl bg-surface border border-line p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-[#F1F5F9]">
+          <h2 className="text-base font-semibold text-ink">
             Каталог персонажей, оружия и иконок
           </h2>
-          <p className="text-xs text-[#94A3B8] mt-1 font-mono-nums">
+          <p className="text-xs text-ink-muted mt-1 font-mono-nums">
             Локальная база ({catalog.length}) · обновлено: {updatedLabel}
           </p>
         </div>
@@ -215,7 +224,7 @@ export function CatalogManagerView({
           <button
             type="button"
             onClick={openCreateModal}
-            className="h-10 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#1E293B] text-[#F1F5F9] text-xs font-medium hover:bg-[#2A3950] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-10 inline-flex items-center gap-1.5 px-4 rounded-lg bg-control text-ink text-xs font-medium hover:bg-control-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Добавить своего
@@ -225,7 +234,7 @@ export function CatalogManagerView({
             type="button"
             disabled={syncingAll}
             onClick={onSyncAllCatalog}
-            className="h-10 inline-flex items-center gap-2 px-4 rounded-lg bg-amber-400 text-[#0B101B] text-xs font-semibold hover:bg-amber-300 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-wait"
+            className="h-10 inline-flex items-center gap-2 px-4 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-wait"
           >
             <RefreshCw className={`w-4 h-4 ${syncingAll ? 'animate-spin' : ''}`} />
             {syncingAll ? 'Скачивание базы и иконок...' : 'Обновить всё'}
@@ -261,7 +270,7 @@ export function CatalogManagerView({
 
       {/* Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {filtered.slice(0, 120).map((item) => {
+        {filtered.slice(0, visibleLimit).map((item) => {
           const isIgnored = ignoredSet.has(item.id);
           const isModified =
             Boolean(iconOverrides[item.id]) || Boolean(itemOverrides[item.id]);
@@ -270,16 +279,16 @@ export function CatalogManagerView({
           return (
             <div
               key={item.id}
-              className="rounded-xl bg-[#121927] border border-[#1E293B] p-3.5 flex items-center justify-between gap-3"
+              className="rounded-xl bg-surface border border-line p-3.5 flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <CatalogIcon item={item} size="md" />
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-[#F1F5F9] truncate">
+                  <div className="text-sm font-medium text-ink truncate">
                     {item.name}
                   </div>
-                  <div className="text-xs text-[#94A3B8] flex items-center gap-1.5 flex-wrap">
-                    <span className={item.rank === 5 ? 'text-amber-300' : 'text-purple-300'}>
+                  <div className="text-xs text-ink-muted flex items-center gap-1.5 flex-wrap">
+                    <span className={item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'}>
                       {item.rank}★
                     </span>
                     <span aria-hidden="true">·</span>
@@ -306,7 +315,7 @@ export function CatalogManagerView({
                   onClick={() => openEditModal(item)}
                   title="Редактировать"
                   aria-label={`Редактировать ${item.name}`}
-                  className="p-2 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1E293B] transition-colors cursor-pointer"
+                  className="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-control transition-colors cursor-pointer"
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
@@ -323,10 +332,10 @@ export function CatalogManagerView({
                           : 'Обновить только эту запись из внешней базы'
                       }
                       aria-label={`Обновить ${item.name}`}
-                      className="p-2 rounded-lg text-[#94A3B8] hover:text-amber-300 hover:bg-[#1E293B] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                      className="p-2 rounded-lg text-ink-muted hover:text-accent-hover hover:bg-control disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
                     >
                       <RefreshCw
-                        className={`w-4 h-4 ${isSyncingOne ? 'animate-spin text-amber-300' : ''}`}
+                        className={`w-4 h-4 ${isSyncingOne ? 'animate-spin text-accent-hover' : ''}`}
                       />
                     </button>
 
@@ -341,8 +350,8 @@ export function CatalogManagerView({
                       aria-label={`Переключить игнорирование обновления для ${item.name}`}
                       className={`p-2 rounded-lg transition-colors cursor-pointer ${
                         isIgnored
-                          ? 'text-amber-300 bg-amber-500/15 hover:bg-amber-500/25'
-                          : 'text-[#64748B] hover:text-[#F1F5F9] hover:bg-[#1E293B]'
+                          ? 'text-accent-hover bg-amber-500/15 hover:bg-amber-500/25'
+                          : 'text-ink-subtle hover:text-ink hover:bg-control'
                       }`}
                     >
                       <RefreshCwOff className="w-4 h-4" />
@@ -354,7 +363,7 @@ export function CatalogManagerView({
                     onClick={() => onDeleteCustomItem(item.id)}
                     title="Удалить свой предмет"
                     aria-label={`Удалить ${item.name}`}
-                    className="p-2 rounded-lg text-[#64748B] hover:text-rose-300 hover:bg-[#1E293B] transition-colors cursor-pointer"
+                    className="p-2 rounded-lg text-ink-subtle hover:text-rose-300 hover:bg-control transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -365,11 +374,11 @@ export function CatalogManagerView({
         })}
       </div>
 
-      {filtered.length > 120 && (
-        <p className="text-xs text-[#94A3B8] text-center">
-          Показаны первые 120 записей. Уточните поиск или фильтры, чтобы увидеть остальные.
-        </p>
-      )}
+      <ShowMoreButton
+        remainingCount={filtered.length - visibleLimit}
+        onShowMore={() => setVisibleLimit((v) => v + 120)}
+        variant="standalone"
+      />
 
       {/* Shared Create / Edit Item Modal */}
       {isModalOpen && (
@@ -388,17 +397,17 @@ export function CatalogManagerView({
         >
           <form
             onSubmit={handleSubmitModal}
-            className="w-full max-w-md rounded-xl bg-[#121927] border border-[#1E293B] shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-xl bg-surface border border-line shadow-2xl overflow-hidden"
           >
-            <div className="px-5 py-4 border-b border-[#1E293B] flex items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-[#F1F5F9]">
+            <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
+              <h3 className="text-base font-semibold text-ink">
                 {isEditMode ? 'Редактирование записи' : 'Новый персонаж или оружие'}
               </h3>
               <button
                 type="button"
                 onClick={closeModal}
                 aria-label="Закрыть"
-                className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1E293B] cursor-pointer"
+                className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -409,7 +418,7 @@ export function CatalogManagerView({
               <div
                 className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-3 ${
                   formRank === 5
-                    ? 'bg-amber-500/[0.08] border-amber-400/40'
+                    ? 'bg-amber-500/[0.08] border-accent/40'
                     : 'bg-purple-500/[0.08] border-purple-400/35'
                 }`}
               >
@@ -426,12 +435,12 @@ export function CatalogManagerView({
                 <div className="min-w-0 flex-1">
                   <div
                     className={`text-sm font-medium truncate ${
-                      formRank === 5 ? 'text-amber-200' : 'text-purple-100'
+                      formRank === 5 ? 'text-accent-text' : 'text-rarity-4-text'
                     }`}
                   >
                     {formName.trim() || editingItem?.name || 'Новая запись'}
                   </div>
-                  <div className="text-xs text-[#94A3B8]">
+                  <div className="text-xs text-ink-muted">
                     {formRank}★ · {formKind === 'character' ? 'Персонаж' : 'Оружие'}
                   </div>
                 </div>
@@ -439,12 +448,12 @@ export function CatalogManagerView({
 
               {/* Image Upload */}
               <div className="space-y-1.5">
-                <span className="text-xs font-medium text-[#94A3B8]">
+                <span className="text-xs font-medium text-ink-muted">
                   {isEditMode ? 'Картинка' : 'Картинка (необязательно)'}
                 </span>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0B101B] border border-[#1E293B] text-xs font-medium text-[#E2E8F0] hover:border-[#334155] cursor-pointer">
-                    <ImagePlus className="w-4 h-4 text-amber-300" />
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-canvas border border-line text-xs font-medium text-ink-soft hover:border-line-strong cursor-pointer">
+                    <ImagePlus className="w-4 h-4 text-accent-hover" />
                     <span>Загрузить свою</span>
                     <input
                       type="file"
@@ -463,7 +472,7 @@ export function CatalogManagerView({
                         setFormImage(undefined);
                         setFormResetImage(true);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0B101B] border border-[#1E293B] text-xs text-[#94A3B8] hover:text-amber-300 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-canvas border border-line text-xs text-ink-muted hover:text-accent-hover cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       {isEditMode ? 'Сбросить картинку' : 'Убрать картинку'}
@@ -474,29 +483,29 @@ export function CatalogManagerView({
 
               {/* Name */}
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-[#94A3B8]">Название</span>
+                <span className="text-xs font-medium text-ink-muted">Название</span>
                 <input
                   type="text"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="Например: Коломбина"
                   autoFocus={!isEditMode}
-                  className="w-full h-10 px-3 rounded-lg bg-[#0B101B] border border-[#1E293B] text-sm text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none focus:border-amber-400/70"
+                  className="w-full h-10 px-3 rounded-lg bg-canvas border border-line text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent/70"
                 />
               </label>
 
               {/* Kind & Rank */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <span className="text-xs font-medium text-[#94A3B8]">Тип</span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#0B101B] border border-[#1E293B]">
+                  <span className="text-xs font-medium text-ink-muted">Тип</span>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-canvas border border-line">
                     <button
                       type="button"
                       onClick={() => setFormKind('character')}
                       className={`py-1.5 rounded text-xs font-medium cursor-pointer ${
                         formKind === 'character'
-                          ? 'bg-[#1E293B] text-[#F1F5F9]'
-                          : 'text-[#94A3B8]'
+                          ? 'bg-control text-ink'
+                          : 'text-ink-muted'
                       }`}
                     >
                       Персонаж
@@ -506,8 +515,8 @@ export function CatalogManagerView({
                       onClick={() => setFormKind('weapon')}
                       className={`py-1.5 rounded text-xs font-medium cursor-pointer ${
                         formKind === 'weapon'
-                          ? 'bg-[#1E293B] text-[#F1F5F9]'
-                          : 'text-[#94A3B8]'
+                          ? 'bg-control text-ink'
+                          : 'text-ink-muted'
                       }`}
                     >
                       Оружие
@@ -516,13 +525,13 @@ export function CatalogManagerView({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-xs font-medium text-[#94A3B8]">Редкость</span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#0B101B] border border-[#1E293B]">
+                  <span className="text-xs font-medium text-ink-muted">Редкость</span>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-canvas border border-line">
                     <button
                       type="button"
                       onClick={() => setFormRank(5)}
                       className={`py-1.5 rounded text-xs font-medium cursor-pointer ${
-                        formRank === 5 ? 'bg-[#1E293B] text-amber-300' : 'text-[#94A3B8]'
+                        formRank === 5 ? 'bg-control text-accent-hover' : 'text-ink-muted'
                       }`}
                     >
                       5★
@@ -531,7 +540,7 @@ export function CatalogManagerView({
                       type="button"
                       onClick={() => setFormRank(4)}
                       className={`py-1.5 rounded text-xs font-medium cursor-pointer ${
-                        formRank === 4 ? 'bg-[#1E293B] text-purple-300' : 'text-[#94A3B8]'
+                        formRank === 4 ? 'bg-control text-rarity-4' : 'text-ink-muted'
                       }`}
                     >
                       4★
@@ -543,7 +552,7 @@ export function CatalogManagerView({
               {formError && <p className="text-xs text-rose-300">{formError}</p>}
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#1E293B] bg-[#0E1522] flex items-center justify-between gap-2">
+            <div className="px-5 py-3.5 border-t border-line bg-surface-sub flex items-center justify-between gap-2">
               {isEditMode && editingItem.isCustom ? (
                 <button
                   type="button"
@@ -551,7 +560,7 @@ export function CatalogManagerView({
                     onDeleteCustomItem(editingItem.id);
                     closeModal();
                   }}
-                  className="px-3 py-2 rounded-lg text-xs font-medium text-rose-300 hover:bg-[#1E293B] cursor-pointer"
+                  className="px-3 py-2 rounded-lg text-xs font-medium text-rose-300 hover:bg-control cursor-pointer"
                 >
                   Удалить
                 </button>
@@ -563,13 +572,13 @@ export function CatalogManagerView({
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="px-4 py-2 rounded-lg text-xs font-medium bg-[#1E293B] text-[#E2E8F0] hover:bg-[#2A3950] cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-medium bg-control text-ink-soft hover:bg-control-hover cursor-pointer"
                 >
                   Отмена
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-amber-400 text-[#0B101B] hover:bg-amber-300 cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-accent text-canvas hover:bg-accent-hover cursor-pointer"
                 >
                   {isEditMode ? 'Сохранить' : 'Сохранить в каталог'}
                 </button>

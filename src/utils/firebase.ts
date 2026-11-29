@@ -4,7 +4,6 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
-  onAuthStateChanged,
   type User,
 } from 'firebase/auth';
 import {
@@ -13,12 +12,11 @@ import {
   setDoc,
   getDoc,
   getDocFromServer,
-  collection,
-  getDocs,
-  type DocumentData,
+  onSnapshot,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import type { BannerId, BannersStore, CustomCatalogStore } from '../types/wish';
+import type { BannerId, BannersStore, BannerState, CustomCatalogStore } from '../types/wish';
 import { BANNER_ORDER } from './wishCalculator';
 
 const app = initializeApp(firebaseConfig);
@@ -26,38 +24,57 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
-export type OperationType = 'read' | 'write' | 'delete' | 'list';
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
 
 export interface FirestoreErrorInfo {
   error: string;
   operationType: OperationType;
-  path: string;
+  path: string | null;
   authInfo: {
-    userId: string | null;
-    email: string | null;
-    emailVerified: boolean | null;
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
   };
 }
 
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
-  path: string
-): FirestoreErrorInfo {
-  const errMessage = error instanceof Error ? error.message : String(error);
-  const currentUser = auth.currentUser;
-  const authInfo = {
-    userId: currentUser?.uid ?? null,
-    email: currentUser?.email ?? null,
-    emailVerified: currentUser?.emailVerified ?? null,
-  };
-  console.error(`Firestore Error [${operationType}] at ${path}:`, errMessage, authInfo);
-  return {
-    error: errMessage,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
     operationType,
     path,
-    authInfo,
   };
+  const serialized = JSON.stringify(errInfo);
+  console.error('Firestore Error: ', serialized);
+  throw new Error(serialized);
 }
 
 export async function testFirestoreConnection(): Promise<boolean> {
@@ -65,21 +82,23 @@ export async function testFirestoreConnection(): Promise<boolean> {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch (err) {
-    // If test doc doesn't exist, permission denied or offline still means connection reached server
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('offline') || msg.includes('unavailable')) {
+    if (msg.includes('the client is offline') || msg.includes('offline') || msg.includes('unavailable')) {
+      console.error('Please check your Firebase configuration.');
       return false;
     }
     return true;
   }
 }
 
+void testFirestoreConnection();
+
 export async function signInWithGoogle(): Promise<User> {
   try {
     const result = await signInWithPopup(auth, googleProvider);
     return result.user;
   } catch (error) {
-    throw new Error(handleFirestoreError(error, 'write', 'auth/google').error);
+    handleFirestoreError(error, OperationType.WRITE, 'auth/google');
   }
 }
 
@@ -87,7 +106,84 @@ export async function logoutUser(): Promise<void> {
   try {
     await signOut(auth);
   } catch (error) {
-    handleFirestoreError(error, 'write', 'auth/logout');
+    handleFirestoreError(error, OperationType.WRITE, 'auth/logout');
+  }
+}
+
+const ensuredProfileUids = new Set<string>();
+
+export async function ensureUserProfileDoc(userId: string): Promise<void> {
+  if (ensuredProfileUids.has(userId)) return;
+  const path = `users/${userId}`;
+  try {
+    await setDoc(
+      doc(db, 'users', userId),
+      {
+        uid: userId,
+        email: auth.currentUser?.email ?? '',
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+    ensuredProfileUids.add(userId);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+function sanitizeBannerPayload(bannerId: BannerId, bannerData: BannerState, updatedAt: string) {
+  return {
+    bannerId,
+    emptyPulls: Math.max(0, Math.min(1000, Math.round(Number(bannerData.emptyPulls) || 0))),
+    drops: Array.isArray(bannerData.drops) ? bannerData.drops.slice(0, 5000) : [],
+    updatedAt,
+  };
+}
+
+function sanitizeCatalogPayload(customCatalog: CustomCatalogStore, updatedAt: string) {
+  return {
+    customItems: Array.isArray(customCatalog.customItems)
+      ? customCatalog.customItems.slice(0, 500)
+      : [],
+    iconOverrides: customCatalog.iconOverrides ?? {},
+    itemOverrides: customCatalog.itemOverrides ?? {},
+    ignoredSyncIds: Array.isArray(customCatalog.ignoredSyncIds)
+      ? customCatalog.ignoredSyncIds.slice(0, 1000)
+      : [],
+    updatedAt,
+  };
+}
+
+export async function saveBannerToFirestore(
+  userId: string,
+  bannerId: BannerId,
+  bannerData: BannerState
+): Promise<void> {
+  await ensureUserProfileDoc(userId);
+  const path = `users/${userId}/banners/${bannerId}`;
+  try {
+    await setDoc(
+      doc(db, `users/${userId}/banners`, bannerId),
+      sanitizeBannerPayload(bannerId, bannerData, new Date().toISOString())
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveCatalogSettingsToFirestore(
+  userId: string,
+  customCatalog: CustomCatalogStore
+): Promise<void> {
+  await ensureUserProfileDoc(userId);
+  const path = `users/${userId}/settings/catalog`;
+  try {
+    await setDoc(
+      doc(db, 'users', userId, 'settings', 'catalog'),
+      sanitizeCatalogPayload(customCatalog, new Date().toISOString())
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
@@ -97,35 +193,29 @@ export async function saveUserDataToFirestore(
   customCatalog: CustomCatalogStore
 ): Promise<void> {
   const batchTime = new Date().toISOString();
-  try {
-    // Save user profile doc
-    await setDoc(doc(db, 'users', userId), {
-      uid: userId,
-      email: auth.currentUser?.email ?? '',
-      updatedAt: batchTime,
-    }, { merge: true });
+  ensuredProfileUids.delete(userId);
+  await ensureUserProfileDoc(userId);
 
-    // Save each banner
-    for (const bannerId of BANNER_ORDER) {
-      const bannerData = banners[bannerId];
-      await setDoc(doc(db, `users/${userId}/banners`, bannerId), {
-        bannerId,
-        emptyPulls: bannerData.emptyPulls,
-        drops: bannerData.drops,
-        updatedAt: batchTime,
-      });
+  for (const bannerId of BANNER_ORDER) {
+    const path = `users/${userId}/banners/${bannerId}`;
+    try {
+      await setDoc(
+        doc(db, `users/${userId}/banners`, bannerId),
+        sanitizeBannerPayload(bannerId, banners[bannerId], batchTime)
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
     }
+  }
 
-    // Save custom catalog overrides / items
-    await setDoc(doc(db, 'users', userId, 'settings', 'catalog'), {
-      customItems: customCatalog.customItems,
-      iconOverrides: customCatalog.iconOverrides,
-      itemOverrides: customCatalog.itemOverrides ?? {},
-      ignoredSyncIds: customCatalog.ignoredSyncIds ?? [],
-      updatedAt: batchTime,
-    });
+  const catalogPath = `users/${userId}/settings/catalog`;
+  try {
+    await setDoc(
+      doc(db, 'users', userId, 'settings', 'catalog'),
+      sanitizeCatalogPayload(customCatalog, batchTime)
+    );
   } catch (error) {
-    throw new Error(handleFirestoreError(error, 'write', `users/${userId}`).error);
+    handleFirestoreError(error, OperationType.WRITE, catalogPath);
   }
 }
 
@@ -133,17 +223,18 @@ export async function loadUserDataFromFirestore(userId: string): Promise<{
   banners: BannersStore | null;
   customCatalog: CustomCatalogStore | null;
 }> {
-  try {
-    const bannersStore: BannersStore = {
-      character: { drops: [], emptyPulls: 0 },
-      weapon: { drops: [], emptyPulls: 0 },
-      standard: { drops: [], emptyPulls: 0 },
-      chronicled: { drops: [], emptyPulls: 0 },
-      beginner: { drops: [], emptyPulls: 0 },
-    };
+  const bannersStore: BannersStore = {
+    character: { drops: [], emptyPulls: 0 },
+    weapon: { drops: [], emptyPulls: 0 },
+    standard: { drops: [], emptyPulls: 0 },
+    chronicled: { drops: [], emptyPulls: 0 },
+    beginner: { drops: [], emptyPulls: 0 },
+  };
 
-    let hasAnyBannerData = false;
-    for (const bannerId of BANNER_ORDER) {
+  let hasAnyBannerData = false;
+  for (const bannerId of BANNER_ORDER) {
+    const path = `users/${userId}/banners/${bannerId}`;
+    try {
       const snap = await getDoc(doc(db, `users/${userId}/banners`, bannerId));
       if (snap.exists()) {
         const data = snap.data();
@@ -153,10 +244,15 @@ export async function loadUserDataFromFirestore(userId: string): Promise<{
         };
         hasAnyBannerData = true;
       }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, path);
     }
+  }
 
+  const catalogPath = `users/${userId}/settings/catalog`;
+  let customCatalog: CustomCatalogStore | null = null;
+  try {
     const catalogSnap = await getDoc(doc(db, 'users', userId, 'settings', 'catalog'));
-    let customCatalog: CustomCatalogStore | null = null;
     if (catalogSnap.exists()) {
       const data = catalogSnap.data();
       customCatalog = {
@@ -166,13 +262,106 @@ export async function loadUserDataFromFirestore(userId: string): Promise<{
         ignoredSyncIds: Array.isArray(data.ignoredSyncIds) ? data.ignoredSyncIds : [],
       };
     }
-
-    return {
-      banners: hasAnyBannerData ? bannersStore : null,
-      customCatalog,
-    };
   } catch (error) {
-    handleFirestoreError(error, 'read', `users/${userId}`);
-    return { banners: null, customCatalog: null };
+    handleFirestoreError(error, OperationType.GET, catalogPath);
   }
+
+  return {
+    banners: hasAnyBannerData ? bannersStore : null,
+    customCatalog,
+  };
+}
+
+export function subscribeToUserCloudData(
+  userId: string,
+  callbacks: {
+    onBannerSnapshot: (
+      bannerId: BannerId,
+      data: BannerState | null,
+      meta: { hasPendingWrites: boolean }
+    ) => void;
+    onCatalogSnapshot: (
+      data: CustomCatalogStore | null,
+      meta: { hasPendingWrites: boolean }
+    ) => void;
+    onInitialSyncReady: (hasAnyCloudData: boolean) => void;
+    onError: (error: unknown) => void;
+  }
+): Unsubscribe {
+  const totalDocs = BANNER_ORDER.length + 1;
+  const loadedKeys = new Set<string>();
+  let anyCloudExists = false;
+  let initialFired = false;
+
+  const markLoaded = (key: string, exists: boolean) => {
+    if (exists) anyCloudExists = true;
+    loadedKeys.add(key);
+    if (!initialFired && loadedKeys.size >= totalDocs) {
+      initialFired = true;
+      callbacks.onInitialSyncReady(anyCloudExists);
+    }
+  };
+
+  const unsubs: Unsubscribe[] = [];
+
+  for (const bannerId of BANNER_ORDER) {
+    const path = `users/${userId}/banners/${bannerId}`;
+    const unsub = onSnapshot(
+      doc(db, `users/${userId}/banners`, bannerId),
+      (snap) => {
+        const data: BannerState | null = snap.exists()
+          ? {
+              drops: Array.isArray(snap.data().drops) ? snap.data().drops : [],
+              emptyPulls: Number(snap.data().emptyPulls) || 0,
+            }
+          : null;
+        callbacks.onBannerSnapshot(bannerId, data, {
+          hasPendingWrites: snap.metadata.hasPendingWrites,
+        });
+        markLoaded(bannerId, snap.exists());
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.GET, path);
+        } catch (wrapped) {
+          callbacks.onError(wrapped);
+        }
+      }
+    );
+    unsubs.push(unsub);
+  }
+
+  const catalogPath = `users/${userId}/settings/catalog`;
+  const catalogUnsub = onSnapshot(
+    doc(db, 'users', userId, 'settings', 'catalog'),
+    (snap) => {
+      const data: CustomCatalogStore | null = snap.exists()
+        ? {
+            customItems: Array.isArray(snap.data().customItems) ? snap.data().customItems : [],
+            iconOverrides: snap.data().iconOverrides ?? {},
+            itemOverrides: snap.data().itemOverrides ?? {},
+            ignoredSyncIds: Array.isArray(snap.data().ignoredSyncIds)
+              ? snap.data().ignoredSyncIds
+              : [],
+          }
+        : null;
+      callbacks.onCatalogSnapshot(data, {
+        hasPendingWrites: snap.metadata.hasPendingWrites,
+      });
+      markLoaded('catalog', snap.exists());
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.GET, catalogPath);
+      } catch (wrapped) {
+        callbacks.onError(wrapped);
+      }
+    }
+  );
+  unsubs.push(catalogUnsub);
+
+  return () => {
+    ensuredProfileUids.delete(userId);
+    for (const u of unsubs) u();
+  };
 }

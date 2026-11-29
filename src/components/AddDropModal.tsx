@@ -7,9 +7,14 @@ import type {
   ComputedDropRow,
 } from '../types/wish';
 import { BANNER_META, normalizeNameKey } from '../utils/wishCalculator';
-import { KindFilterToggle, RankFilterToggle } from './CatalogFilterControls';
-import { CatalogIcon } from './CatalogIcon';
-import { SplitActionButton } from './SplitActionButton';
+import {
+  CatalogIcon,
+  KindFilterToggle,
+  NumberInput,
+  RankFilterToggle,
+  SplitActionButton,
+  useBodyScrollLock,
+} from './UiControls';
 
 interface StagedDrop {
   key: string;
@@ -66,6 +71,8 @@ export function AddDropModal({
   const [highlightedIdx, setHighlightedIdx] = useState(0);
   const [stagedRows, setStagedRows] = useState<StagedDrop[]>([]);
   const [stageError, setStageError] = useState<string | null>(null);
+
+  useBodyScrollLock(open);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const numberInputRef = useRef<HTMLInputElement | null>(null);
@@ -443,14 +450,14 @@ export function AddDropModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl rounded-xl bg-[#121927] border border-[#1E293B] shadow-2xl my-auto">
+      <div className="w-full max-w-xl rounded-xl bg-surface border border-line shadow-2xl my-auto">
         {/* Header: Banner title */}
-        <div className="px-5 py-4 border-b border-[#1E293B] rounded-t-xl flex items-center justify-between gap-4">
+        <div className="px-5 py-4 border-b border-line rounded-t-xl flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-[#F1F5F9] truncate">
+            <h2 className="text-base font-semibold text-ink truncate">
               {bannerMeta.title}
             </h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5 font-mono-nums">
+            <p className="text-xs text-ink-muted mt-0.5 font-mono-nums">
               {editingRow
                 ? 'Редактирование записи'
                 : `4★: ${activeStat?.pity4Now ?? 0} / ${bannerMeta.hardPity4} · 5★: ${activeStat?.pity5Now ?? 0} / ${bannerMeta.hardPity5}`}
@@ -460,7 +467,7 @@ export function AddDropModal({
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1E293B] cursor-pointer shrink-0"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -494,16 +501,16 @@ export function AddDropModal({
             {/* 1. Searchable Dropdown */}
             <div className="relative flex-1 min-w-0">
               <div
-                className={`h-11 rounded-lg bg-[#0B101B] border flex items-center gap-2 px-3 transition-colors ${
+                className={`h-11 rounded-lg bg-canvas border flex items-center gap-2 px-3 transition-colors ${
                   dropdownOpen
-                    ? 'border-amber-400/70'
-                    : 'border-[#1E293B] hover:border-[#334155]'
+                    ? 'border-accent/70'
+                    : 'border-line hover:border-line-strong'
                 }`}
               >
                 {selectedItem ? (
                   <CatalogIcon item={selectedItem} size="xs" />
                 ) : (
-                  <Search className="w-4 h-4 text-[#64748B] shrink-0" />
+                  <Search className="w-4 h-4 text-ink-subtle shrink-0" />
                 )}
 
                 <input
@@ -556,13 +563,13 @@ export function AddDropModal({
                     }
                   }}
                   placeholder="Персонаж или оружие..."
-                  className="w-full bg-transparent text-sm text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none min-w-0"
+                  className="w-full bg-transparent text-sm text-ink placeholder:text-ink-subtle focus:outline-none min-w-0"
                 />
 
                 {selectedItem && (
                   <span
                     className={`text-xs font-mono-nums shrink-0 ${
-                      selectedItem.rank === 5 ? 'text-amber-300' : 'text-purple-300'
+                      selectedItem.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
                     }`}
                   >
                     {selectedItem.rank}★
@@ -571,7 +578,7 @@ export function AddDropModal({
               </div>
 
               {dropdownOpen && (
-                <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-lg bg-[#0E1522] border border-[#2C3B54] shadow-2xl max-h-64 overflow-y-auto divide-y divide-[#1E293B]/60">
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-lg bg-surface-sub border border-line-strong shadow-2xl max-h-64 overflow-y-auto divide-y divide-line/60">
                   {filteredOptions.map((item, idx) => {
                     const active = idx === highlightedIdx || item.id === selectedItemId;
                     return (
@@ -584,16 +591,16 @@ export function AddDropModal({
                         }}
                         onMouseEnter={() => setHighlightedIdx(idx)}
                         className={`w-full px-3 py-2 flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
-                          active ? 'bg-[#1A2438]' : 'hover:bg-[#151E30]'
+                          active ? 'bg-surface-active' : 'hover:bg-surface-hover'
                         }`}
                       >
                         <CatalogIcon item={item} size="sm" />
-                        <span className="text-sm font-medium text-[#F1F5F9] truncate flex-1">
+                        <span className="text-sm font-medium text-ink truncate flex-1">
                           {item.name}
                         </span>
                         <span
                           className={`text-xs font-mono-nums shrink-0 ${
-                            item.rank === 5 ? 'text-amber-300' : 'text-purple-300'
+                            item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
                           }`}
                         >
                           {item.rank}★
@@ -604,7 +611,7 @@ export function AddDropModal({
 
                   {filteredOptions.length === 0 && (
                     <div className="p-3 text-center space-y-2">
-                      <div className="text-xs text-[#94A3B8]">
+                      <div className="text-xs text-ink-muted">
                         Ничего не найдено по «{query}»
                       </div>
                       <button
@@ -613,7 +620,7 @@ export function AddDropModal({
                           e.preventDefault();
                           onOpenCreateCustom(query.trim());
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E293B] text-amber-300 text-xs font-medium hover:bg-[#2A3950] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-control text-accent-hover text-xs font-medium hover:bg-control-hover cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Добавить в каталог
@@ -625,14 +632,13 @@ export function AddDropModal({
             </div>
 
             {/* 2. Number field */}
-            <input
+            <NumberInput
               ref={numberInputRef}
-              type="number"
               min={editingRow ? 1 : 0}
               max={editingRow ? 90 : 10}
               value={pullInput}
-              onChange={(e) => {
-                setPullInput(e.target.value);
+              onValueChange={(val) => {
+                setPullInput(val);
                 setStageError(null);
               }}
               onKeyDown={(e) => {
@@ -647,7 +653,6 @@ export function AddDropModal({
                   ? 'Через сколько круток'
                   : 'Номер в десятке от 1 до 10, или 0 для одиночной крутки'
               }
-              className="w-20 h-11 px-3 rounded-lg bg-[#0B101B] border border-[#1E293B] text-sm font-mono-nums text-center text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none focus:border-amber-400/70 shrink-0"
             />
 
             {/* 3. Paired Add + Clear button */}
@@ -673,7 +678,7 @@ export function AddDropModal({
                 type="button"
                 onClick={clearTopInputs}
                 title="Очистить выбор"
-                className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-[#1E293B] bg-[#0B101B] text-[#94A3B8] hover:text-rose-300 hover:bg-[#1E293B] shrink-0 cursor-pointer"
+                className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-line bg-canvas text-ink-muted hover:text-rose-300 hover:bg-control shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -692,7 +697,7 @@ export function AddDropModal({
                     key={card.key}
                     className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 ${
                       isFive
-                        ? 'bg-amber-500/[0.08] border-amber-400/40'
+                        ? 'bg-amber-500/[0.08] border-accent/40'
                         : 'bg-purple-500/[0.08] border-purple-400/35'
                     }`}
                   >
@@ -701,12 +706,12 @@ export function AddDropModal({
                       <div className="min-w-0">
                         <div
                           className={`text-sm font-medium truncate ${
-                            isFive ? 'text-amber-200' : 'text-purple-100'
+                            isFive ? 'text-accent-text' : 'text-rarity-4-text'
                           }`}
                         >
                           {card.item.name}
                         </div>
-                        <div className="text-xs text-[#94A3B8]">
+                        <div className="text-xs text-ink-muted">
                           {card.item.kind === 'character' ? 'Персонаж' : 'Оружие'} ·{' '}
                           {card.mode === 'ten'
                             ? `№${card.pos} в десятке`
@@ -718,7 +723,7 @@ export function AddDropModal({
                     <div className="flex items-center gap-3 shrink-0">
                       <div
                         className={`font-mono-nums text-sm font-semibold whitespace-nowrap ${
-                          isFive ? 'text-amber-300' : 'text-purple-300'
+                          isFive ? 'text-accent-hover' : 'text-rarity-4'
                         }`}
                       >
                         {card.pityCount} из {card.hardLimit}
@@ -727,7 +732,7 @@ export function AddDropModal({
                         type="button"
                         onClick={() => handleRemoveStaged(card.key)}
                         title="Убрать"
-                        className="p-1 rounded-md text-[#64748B] hover:text-rose-300 hover:bg-[#1E293B] cursor-pointer"
+                        className="p-1 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -740,8 +745,8 @@ export function AddDropModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-[#1E293B] bg-[#0E1522] rounded-b-xl flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-[#94A3B8] font-mono-nums">
+        <div className="px-5 py-3.5 border-t border-line bg-surface-sub rounded-b-xl flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-ink-muted font-mono-nums">
             {!editingRow && simulation.cards.length > 0 && (
               <span>
                 Станет: {simulation.finalTotal} · 4★: {simulation.finalPity4} / 5★:{' '}
@@ -754,7 +759,7 @@ export function AddDropModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium bg-[#1E293B] text-[#E2E8F0] hover:bg-[#2A3950] cursor-pointer"
+              className="px-4 py-2 rounded-lg text-xs font-medium bg-control text-ink-soft hover:bg-control-hover cursor-pointer"
             >
               Отмена
             </button>
@@ -762,7 +767,7 @@ export function AddDropModal({
               type="button"
               disabled={!canSave}
               onClick={handleSaveAll}
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-amber-400 text-[#0B101B] hover:bg-amber-300 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-accent text-canvas hover:bg-accent-hover disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
               Сохранить
             </button>

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, Check, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Check, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
 import type {
   BannerId,
   BannersStore,
@@ -12,9 +12,16 @@ import type {
 import {
   BANNER_META,
   BANNER_ORDER,
+  computeAllStatistics,
   parseSheetText,
 } from '../utils/wishCalculator';
-import { CatalogIcon } from './CatalogIcon';
+import {
+  CatalogIcon,
+  NavTabs,
+  NumberInput,
+  SelectField,
+  useBodyScrollLock,
+} from './UiControls';
 
 interface ImportBackupModalProps {
   open: boolean;
@@ -54,23 +61,120 @@ export function ImportBackupModal({
   const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
   const [rawText, setRawText] = useState('');
   const [emptyPullsInput, setEmptyPullsInput] = useState<string>('0');
+  const [emptyPullsEdited, setEmptyPullsEdited] = useState(false);
   const [manualOverrides, setManualOverrides] = useState<Record<number, string>>({});
   const [confirmClear, setConfirmClear] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [previewScrollbarWidth, setPreviewScrollbarWidth] = useState(0);
+  const wasOpenRef = useRef(false);
+  const previewScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useBodyScrollLock(open);
+
+  useEffect(() => {
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (justOpened) {
+      setTargetBanner(activeBannerId);
+      setEmptyPullsEdited(false);
+      setStatusMessage(null);
+      setBackupError(null);
+    }
+  }, [open, activeBannerId]);
+
+  useEffect(() => {
+    if (!open || emptyPullsEdited) return;
+    if (importMode === 'append') {
+      setEmptyPullsInput(String(banners[targetBanner]?.emptyPulls ?? 0));
+    } else {
+      setEmptyPullsInput('0');
+    }
+  }, [open, importMode, targetBanner, banners, emptyPullsEdited]);
+
+  const existingDropsTotal = useMemo(() => {
+    const rows = bannerStats[targetBanner]?.rows ?? [];
+    return rows.length > 0 ? rows[rows.length - 1].totalPull : 0;
+  }, [bannerStats, targetBanner]);
 
   const parsedRows = useMemo(() => {
     if (!rawText.trim()) return [];
-    return parseSheetText(rawText, catalog);
-  }, [rawText, catalog]);
+    return parseSheetText(rawText, catalog, {
+      baseTotal: importMode === 'append' ? existingDropsTotal : 0,
+    });
+  }, [rawText, catalog, importMode, existingDropsTotal]);
 
-  const unmatchedRows = useMemo(
-    () =>
-      parsedRows.filter(
-        (r) => !r.matchedItem && !manualOverrides[r.lineNumber]
-      ),
-    [parsedRows, manualOverrides]
+  const catalogById = useMemo(() => {
+    const map = new Map<string, CatalogItem>();
+    for (const item of catalog) map.set(item.id, item);
+    return map;
+  }, [catalog]);
+
+  const previewRows = useMemo(() => {
+    let runningTotal = 0;
+    let last4Total = 0;
+    let last5Total = 0;
+
+    if (importMode === 'append') {
+      const existingRows = bannerStats[targetBanner]?.rows ?? [];
+      for (const r of existingRows) {
+        runningTotal = r.totalPull;
+        if (r.item.rank === 5) last5Total = r.totalPull;
+        else last4Total = r.totalPull;
+      }
+    }
+
+    return parsedRows.map((row) => {
+      const overrideId = manualOverrides[row.lineNumber];
+      const resolvedItem = overrideId
+        ? catalogById.get(overrideId) ?? row.matchedItem
+        : row.matchedItem;
+
+      runningTotal += row.step;
+      let pityCount: number;
+      if (resolvedItem?.rank === 5) {
+        pityCount = runningTotal - last5Total;
+        last5Total = runningTotal;
+      } else {
+        pityCount = runningTotal - last4Total;
+        last4Total = runningTotal;
+      }
+
+      return {
+        ...row,
+        overrideId,
+        resolvedItem,
+        pityCount,
+        computedTotal: runningTotal,
+      };
+    });
+  }, [parsedRows, manualOverrides, catalogById, importMode, targetBanner, bannerStats]);
+
+  const unmatchedCount = useMemo(
+    () => previewRows.filter((r) => !r.resolvedItem).length,
+    [previewRows]
   );
+
+  useLayoutEffect(() => {
+    const el = previewScrollRef.current;
+    if (!el || previewRows.length === 0 || !open || tab !== 'sheets') {
+      setPreviewScrollbarWidth(0);
+      return;
+    }
+
+    const updateWidth = () => {
+      setPreviewScrollbarWidth(Math.max(0, el.offsetWidth - el.clientWidth));
+    };
+
+    updateWidth();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [previewRows.length, open, tab]);
+
+  const accountSummary = useMemo(() => computeAllStatistics(bannerStats), [bannerStats]);
 
   if (!open) return null;
 
@@ -125,6 +229,7 @@ export function ImportBackupModal({
     );
     setRawText('');
     setManualOverrides({});
+    setEmptyPullsEdited(false);
   };
 
   const handleDownloadJson = () => {
@@ -206,269 +311,422 @@ export function ImportBackupModal({
       role="dialog"
       aria-modal="true"
       aria-label="Импорт и резервная копия"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-3xl rounded-xl bg-[#121927] border border-[#1E293B] shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="w-full max-w-4xl md:h-[660px] max-h-[90vh] rounded-xl bg-surface border border-line shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#1E293B] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setTab('sheets');
-                setStatusMessage(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-                tab === 'sheets'
-                  ? 'bg-[#1E293B] text-[#F1F5F9]'
-                  : 'text-[#94A3B8] hover:text-[#F1F5F9]'
-              }`}
-            >
-              Перенос из Google Таблицы
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab('backup');
-                setStatusMessage(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-                tab === 'backup'
-                  ? 'bg-[#1E293B] text-[#F1F5F9]'
-                  : 'text-[#94A3B8] hover:text-[#F1F5F9]'
-              }`}
-            >
-              Резервная копия и демо
-            </button>
-          </div>
+        <div className="px-5 h-14 border-b border-line flex items-center justify-between gap-4 shrink-0">
+          <NavTabs
+            size="modal"
+            value={tab}
+            onChange={(next) => {
+              setTab(next);
+              setStatusMessage(null);
+            }}
+            items={[
+              { key: 'sheets', label: 'Перенос из Google Таблицы' },
+              { key: 'backup', label: 'Резервная копия и демо' },
+            ]}
+          />
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1E293B] cursor-pointer"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 overflow-y-auto space-y-4 flex-1">
+        <div className="p-5 flex-1 min-h-0 overflow-y-auto flex flex-col gap-4">
           {statusMessage && (
-            <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-4 py-2.5 text-xs text-emerald-200 flex items-center gap-2">
+            <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-4 py-2.5 text-xs text-emerald-200 flex items-center gap-2 shrink-0">
               <Check className="w-4 h-4 shrink-0" />
               <span>{statusMessage}</span>
             </div>
           )}
 
           {tab === 'sheets' ? (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#94A3B8]">
-                    Куда импортировать
-                  </span>
-                  <select
-                    value={targetBanner}
-                    onChange={(e) => setTargetBanner(e.target.value as BannerId)}
-                    className="w-full h-10 px-3 rounded-lg bg-[#0B101B] border border-[#1E293B] text-xs text-[#F1F5F9]"
-                  >
-                    {BANNER_ORDER.map((id) => (
-                      <option key={id} value={id}>
-                        {BANNER_META[id].title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+            <div className="flex-1 min-h-0 flex flex-col gap-4">
+              {/* 5 Mini Banner Selector Buttons */}
+              <div
+                className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 shrink-0"
+                role="radiogroup"
+                aria-label="Куда импортировать"
+              >
+                {BANNER_ORDER.map((id) => {
+                  const stat = bannerStats[id];
+                  const active = targetBanner === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setTargetBanner(id);
+                        setEmptyPullsEdited(false);
+                      }}
+                      className={`rounded-lg border px-3 py-2.5 text-left transition-all cursor-pointer space-y-1 ${
+                        active
+                          ? 'bg-surface-active border-accent ring-1 ring-amber-400/50 shadow-[0_6px_18px_-10px_rgba(251,191,36,0.5)]'
+                          : 'bg-canvas border-line opacity-75 hover:opacity-100 hover:bg-surface-hover hover:border-line-strong'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span
+                          className={`text-xs font-semibold truncate ${
+                            active ? 'text-accent-hover' : 'text-ink-body'
+                          }`}
+                        >
+                          {BANNER_META[id].shortTitle}
+                        </span>
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 h-1.5 rounded-full bg-accent shrink-0 shadow-[0_0_6px_rgba(251,191,36,0.9)]"
+                          />
+                        )}
+                      </div>
+                      <div className="text-[11px] font-mono-nums text-ink-muted">
+                        Круток: {stat.totalPulls}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
 
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#94A3B8]">Режим</span>
-                  <select
-                    value={importMode}
-                    onChange={(e) => setImportMode(e.target.value as 'replace' | 'append')}
-                    className="w-full h-10 px-3 rounded-lg bg-[#0B101B] border border-[#1E293B] text-xs text-[#F1F5F9]"
-                  >
-                    <option value="replace">Заменить историю этого баннера</option>
-                    <option value="append">Дописать в конец существующей</option>
-                  </select>
-                </label>
+              {/* Mode Switch + Empty Pulls Counter */}
+              <div className="flex flex-wrap items-center justify-start gap-2.5 shrink-0">
+                <div
+                  className="inline-flex items-center gap-1 p-1 h-11 rounded-lg bg-canvas border border-line"
+                  role="group"
+                  aria-label="Режим импорта"
+                >
+                  {(
+                    [
+                      { key: 'replace', label: 'Заменить' },
+                      { key: 'append', label: 'Добавить' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setImportMode(opt.key)}
+                      className={`h-full px-3.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                        importMode === opt.key
+                          ? 'bg-control text-ink'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
 
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#94A3B8]">
-                    Пустых круток после последнего 4★ (сверху)
-                  </span>
-                  <input
-                    type="number"
+                <label
+                  className="flex items-center gap-2 shrink-0"
+                  title="Сколько пустых круток сделано после самого последнего выпадения"
+                >
+                  <NumberInput
                     min={0}
                     max={89}
                     value={emptyPullsInput}
-                    onChange={(e) => setEmptyPullsInput(e.target.value)}
-                    className="w-full h-10 px-3 rounded-lg bg-[#0B101B] border border-[#1E293B] text-xs font-mono-nums text-[#F1F5F9]"
+                    onValueChange={(next) => {
+                      setEmptyPullsEdited(true);
+                      setEmptyPullsInput(next);
+                    }}
+                    widthClassName="w-20"
                   />
+                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                    Пустых круток
+                  </span>
                 </label>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[#94A3B8]">
-                    Скопируйте 3 столбца из листа «Крутки» (шаг · общий номер · имя) и вставьте сюда:
-                  </span>
-                  <span className="text-[#64748B] font-mono-nums">
-                    Пример: 10 10 Сахароза
-                  </span>
+              {/* Side-by-Side 2-Pane Workspace */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 min-h-0">
+                {/* Left Pane: 2-Column Paste Input */}
+                <div className="flex flex-col gap-1.5 min-h-0">
+                  <div className="text-xs font-medium text-ink-muted text-center min-h-[20px] flex items-center justify-center">
+                    Столбцы из Таблицы
+                  </div>
+                  <div className="flex-1 min-h-[260px] rounded-lg border border-line bg-canvas flex flex-col overflow-hidden focus-within:border-accent/70 transition-colors">
+                    {rawText.trim().length > 0 && (
+                      <div className="border-b border-line bg-surface-sub px-3 py-2.5 flex items-center justify-between gap-2 text-xs font-mono-nums text-ink-muted shrink-0">
+                        <div className="flex items-center min-w-0">
+                          <span className="inline-block w-[10ch] shrink-0">
+                            <span className="font-sans text-[11px] font-medium">Всего</span>
+                          </span>
+                          <span className="font-sans text-[11px] font-medium truncate">
+                            Персонаж / Оружие
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-ink-subtle shrink-0">
+                          Строк:{' '}
+                          {
+                            rawText
+                              .split(/\r?\n/)
+                              .map((l) => l.trim())
+                              .filter(Boolean).length
+                          }
+                        </span>
+                      </div>
+                    )}
+                    <textarea
+                      value={rawText}
+                      onChange={(e) => {
+                        setRawText(e.target.value);
+                        setManualOverrides({});
+                      }}
+                      onPaste={(e) => {
+                        const pasted = e.clipboardData.getData('text');
+                        if (!pasted) return;
+                        const el = e.currentTarget;
+                        const start = el.selectionStart ?? rawText.length;
+                        const end = el.selectionEnd ?? rawText.length;
+                        const formatted = pasted
+                          .split(/\r?\n/)
+                          .map((line) => {
+                            const trimmed = line.trim();
+                            if (!trimmed) return '';
+                            const m = trimmed.match(/^(\d+)[\t;\s]+(.+)$/);
+                            return m ? `${m[1].padEnd(10, ' ')}${m[2].trim()}` : trimmed;
+                          })
+                          .filter(Boolean)
+                          .join('\n');
+                        e.preventDefault();
+                        const nextValue =
+                          rawText.slice(0, start) + formatted + rawText.slice(end);
+                        setRawText(nextValue);
+                        setManualOverrides({});
+                        window.requestAnimationFrame(() => {
+                          const caret = start + formatted.length;
+                          el.selectionStart = caret;
+                          el.selectionEnd = caret;
+                        });
+                      }}
+                      style={{ tabSize: 10 }}
+                      placeholder={'10        Сахароза\n19        Фишль\n29        Гроза драконов'}
+                      className="w-full flex-1 p-3 bg-transparent text-xs font-mono-nums text-ink placeholder:text-ink-subtle focus:outline-none resize-none"
+                    />
+                  </div>
                 </div>
-                <textarea
-                  rows={6}
-                  value={rawText}
-                  onChange={(e) => {
-                    setRawText(e.target.value);
-                    setManualOverrides({});
-                  }}
-                  placeholder={'10\t10\tСахароза\n9\t19\tФишль\n10\t29\tГроза драконов'}
-                  className="w-full p-3 rounded-lg bg-[#0B101B] border border-[#1E293B] text-xs font-mono-nums text-[#F1F5F9] placeholder:text-[#475569] focus:outline-none focus:border-amber-400/70"
-                />
-              </div>
 
-              {parsedRows.length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-[#CBD5E1] font-mono-nums">
-                      Распознано строк: {parsedRows.length} · Найдено в каталоге:{' '}
-                      {parsedRows.length - unmatchedRows.length}
+                {/* Right Pane: 4-Column Banner-Style Preview Table */}
+                <div className="flex flex-col gap-1.5 min-h-0">
+                  <div className="text-xs text-ink-body font-mono-nums text-center min-h-[20px] flex items-center justify-center gap-2">
+                    <span>
+                      {previewRows.length > 0
+                        ? `Распознано: ${previewRows.length} · В каталоге: ${
+                            previewRows.length - unmatchedCount
+                          }`
+                        : 'Распознано'}
                     </span>
-                    {unmatchedRows.length > 0 && (
-                      <span className="text-amber-300 inline-flex items-center gap-1.5">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        Не найдено или с опечаткой: {unmatchedRows.length} (можно выбрать замену ниже)
+                    {unmatchedCount > 0 && (
+                      <span className="text-accent-hover">
+                        · Не найдено: {unmatchedCount}
                       </span>
                     )}
                   </div>
 
-                  <div className="rounded-lg border border-[#1E293B] bg-[#0B101B] max-h-56 overflow-y-auto divide-y divide-[#1E293B]/70">
-                    {parsedRows.map((row) => {
-                      const overrideId = manualOverrides[row.lineNumber];
-                      const resolvedItem = overrideId
-                        ? catalog.find((c) => c.id === overrideId) ?? row.matchedItem
-                        : row.matchedItem;
-
-                      return (
+                  <div className="flex-1 min-h-[260px] rounded-lg border border-line bg-canvas flex flex-col overflow-hidden">
+                    {previewRows.length === 0 ? (
+                      <div className="h-full px-5 flex flex-col items-center justify-center text-center gap-2 text-xs text-ink-subtle">
+                        <p className="text-ink-muted">
+                          Здесь появятся распознанные записи в виде таблицы
+                        </p>
+                        <p>
+                          Вставьте 2 столбца: общее количество круток и название.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
                         <div
-                          key={row.lineNumber}
-                          className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                          className="border-b border-line bg-surface-sub text-[11px] font-medium text-ink-muted shrink-0"
+                          style={{ paddingRight: `${previewScrollbarWidth}px` }}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="font-mono-nums text-[#64748B] w-8">
-                              +{row.step}
-                            </span>
-                            {resolvedItem ? (
-                              <>
-                                <CatalogIcon item={resolvedItem} size="xs" />
-                                <span className="text-[#F1F5F9] font-medium truncate">
-                                  {resolvedItem.name}
-                                </span>
-                                {overrideId && (
-                                  <span className="text-emerald-300 text-[11px]">
-                                    (исправлено из «{row.rawName}»)
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="text-amber-300 font-medium">
-                                «{row.rawName}» — не найден
-                              </span>
-                            )}
-                          </div>
-
-                          {!row.matchedItem && (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {row.suggestions.slice(0, 2).map((sug) => (
-                                <button
-                                  key={sug.id}
-                                  type="button"
-                                  onClick={() =>
-                                    setManualOverrides((prev) => ({
-                                      ...prev,
-                                      [row.lineNumber]: sug.id,
-                                    }))
-                                  }
-                                  className={`px-2 py-1 rounded border text-[11px] cursor-pointer ${
-                                    overrideId === sug.id
-                                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                                      : 'bg-[#121927] border-[#1E293B] text-[#CBD5E1] hover:border-amber-400/50'
-                                  }`}
-                                >
-                                  {sug.name}?
-                                </button>
-                              ))}
-                              <select
-                                value={overrideId ?? ''}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setManualOverrides((prev) => {
-                                    const next = { ...prev };
-                                    if (val) next[row.lineNumber] = val;
-                                    else delete next[row.lineNumber];
-                                    return next;
-                                  });
-                                }}
-                                className="h-7 px-2 rounded bg-[#121927] border border-[#1E293B] text-[11px] text-[#E2E8F0] max-w-[170px]"
-                              >
-                                <option value="">Создать как «{row.rawName}»</option>
-                                {catalog.map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.name} ({c.rank}★)
-                                  </option>
-                                ))}
-                              </select>
+                          <div className="flex items-center py-2.5">
+                            <div className="flex-1 min-w-0 pl-3 pr-2">Персонаж / Оружие</div>
+                            <div className="w-14 px-2 text-right whitespace-nowrap shrink-0">
+                              Гарант
                             </div>
-                          )}
+                            <div className="w-14 pl-2 pr-3 text-right whitespace-nowrap shrink-0">
+                              Всего
+                            </div>
+                          </div>
                         </div>
-                      );
-                    })}
+
+                        <div ref={previewScrollRef} className="flex-1 overflow-y-auto">
+                          <table className="w-full table-fixed text-left border-collapse">
+                            <colgroup>
+                              <col />
+                              <col className="w-14" />
+                              <col className="w-14" />
+                            </colgroup>
+                            <tbody className="divide-y divide-line/70 text-xs">
+                          {previewRows.map((row) => {
+                            const item = row.resolvedItem;
+                            const isFive = item?.rank === 5;
+                            return (
+                              <tr
+                                key={row.lineNumber}
+                                className={`transition-colors ${
+                                  isFive
+                                    ? 'bg-amber-500/[0.05] hover:bg-amber-500/[0.09]'
+                                    : 'hover:bg-surface-hover'
+                                }`}
+                              >
+                                <td className="py-2 pl-3 pr-2">
+                                  {item ? (
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <CatalogIcon item={item} size="sm" />
+                                      <div className="min-w-0">
+                                        <div
+                                          className={`text-xs font-medium truncate ${
+                                            isFive ? 'text-accent-text' : 'text-ink'
+                                          }`}
+                                        >
+                                          {item.name}
+                                        </div>
+                                        <div className="text-[11px] text-ink-muted">
+                                          {item.kind === 'character' ? 'Персонаж' : 'Оружие'} ·{' '}
+                                          {item.rank}★
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-1.5">
+                                      <div className="text-accent-hover font-medium">
+                                        «{row.rawName}» — не найден
+                                      </div>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        {row.suggestions.slice(0, 2).map((sug) => (
+                                          <button
+                                            key={sug.id}
+                                            type="button"
+                                            onClick={() =>
+                                              setManualOverrides((prev) => ({
+                                                ...prev,
+                                                [row.lineNumber]: sug.id,
+                                              }))
+                                            }
+                                            className={`px-2 py-0.5 rounded border text-[11px] cursor-pointer ${
+                                              row.overrideId === sug.id
+                                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                                                : 'bg-surface border-line text-ink-body hover:border-accent/50'
+                                            }`}
+                                          >
+                                            {sug.name}?
+                                          </button>
+                                        ))}
+                                        <SelectField
+                                          size="sm"
+                                          wrapperClassName="min-w-[150px] max-w-[190px]"
+                                          value={row.overrideId ?? ''}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            setManualOverrides((prev) => {
+                                              const next = { ...prev };
+                                              if (val) next[row.lineNumber] = val;
+                                              else delete next[row.lineNumber];
+                                              return next;
+                                            });
+                                          }}
+                                        >
+                                          <option value="">Создать «{row.rawName}»</option>
+                                          {catalog.map((c) => (
+                                            <option key={c.id} value={c.id}>
+                                              {c.name} ({c.rank}★)
+                                            </option>
+                                          ))}
+                                        </SelectField>
+                                      </div>
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="py-2 px-2 w-14 text-right whitespace-nowrap font-mono-nums align-middle">
+                                  <span
+                                    className={`text-xs font-semibold ${
+                                      isFive ? 'text-accent-hover' : 'text-rarity-4'
+                                    }`}
+                                  >
+                                    {row.pityCount}
+                                  </span>
+                                </td>
+                                <td className="py-2 pl-2 pr-3 w-14 text-right whitespace-nowrap font-mono-nums text-[11px] text-ink-muted align-middle">
+                                  {row.computedTotal}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
-              )}
+              </div>
 
-              <div className="flex justify-end">
+              <div className="flex items-center justify-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={!rawText && Object.keys(manualOverrides).length === 0 && emptyPullsInput === '0'}
+                  onClick={() => {
+                    setRawText('');
+                    setManualOverrides({});
+                    setEmptyPullsInput('0');
+                    setStatusMessage(null);
+                  }}
+                  className="px-4 py-2 rounded-lg bg-control text-ink-soft text-xs font-medium hover:bg-control-hover disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Очистить
+                </button>
                 <button
                   type="button"
                   disabled={parsedRows.length === 0}
                   onClick={handleApplySheetImport}
-                  className="px-4 py-2 rounded-lg bg-amber-400 text-[#0B101B] text-xs font-semibold hover:bg-amber-300 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  className="px-4 py-2 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Импортировать {parsedRows.length > 0 ? `(${parsedRows.length})` : ''}
                 </button>
               </div>
-            </>
+            </div>
           ) : (
-            <div className="space-y-5">
+            <div className="flex-1 min-h-0 flex flex-col justify-between gap-4">
               {/* JSON Backup & Restore */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#0B101B] border border-[#1E293B] p-4 space-y-2.5">
-                  <div className="text-sm font-medium text-[#F1F5F9]">
+                <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5">
+                  <div className="text-sm font-medium text-ink">
                     Скачать резервную копию (JSON)
                   </div>
-                  <p className="text-xs text-[#94A3B8]">
+                  <p className="text-xs text-ink-muted">
                     Сохраняет все 5 баннеров, счётчики, добавленных персонажей и загруженные иконки в один файл.
                   </p>
                   <button
                     type="button"
                     onClick={handleDownloadJson}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#1E293B] text-xs font-medium text-[#F1F5F9] hover:bg-[#2A3950] cursor-pointer"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer"
                   >
-                    <Download className="w-4 h-4 text-amber-300" />
+                    <Download className="w-4 h-4 text-accent-hover" />
                     Скачать JSON-файл
                   </button>
                 </div>
 
-                <div className="rounded-xl bg-[#0B101B] border border-[#1E293B] p-4 space-y-2.5">
-                  <div className="text-sm font-medium text-[#F1F5F9]">
+                <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5">
+                  <div className="text-sm font-medium text-ink">
                     Восстановить из файла (JSON)
                   </div>
-                  <p className="text-xs text-[#94A3B8]">
+                  <p className="text-xs text-ink-muted">
                     Загрузите ранее сохранённую копию, чтобы перенести данные на другое устройство.
                   </p>
-                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#1E293B] text-xs font-medium text-[#F1F5F9] hover:bg-[#2A3950] cursor-pointer">
-                    <Upload className="w-4 h-4 text-amber-300" />
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer">
+                    <Upload className="w-4 h-4 text-accent-hover" />
                     Выбрать JSON-файл
                     <input
                       type="file"
@@ -481,33 +739,74 @@ export function ImportBackupModal({
                 </div>
               </div>
 
-              {/* CSV Export for Google Sheets */}
-              <div className="rounded-xl bg-[#0B101B] border border-[#1E293B] p-4 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-medium text-[#F1F5F9]">
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
-                  Выгрузить CSV для Google Таблиц или Excel
+              {/* CSV Export per Banner */}
+              <div className="rounded-xl bg-canvas border border-line p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-medium text-ink">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
+                    Выгрузить CSV для Google Таблиц или Excel
+                  </div>
+                  <span className="text-xs font-mono-nums text-ink-subtle">
+                    Всего круток: {accountSummary.totalPulls}
+                  </span>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {BANNER_ORDER.map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => handleDownloadCsv(id)}
-                      className="px-3 py-1.5 rounded-lg bg-[#121927] border border-[#1E293B] text-xs text-[#CBD5E1] hover:border-[#334155] hover:text-[#F1F5F9] cursor-pointer"
-                    >
-                      {BANNER_META[id].shortTitle} ({bannerStats[id].rows.length})
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {BANNER_ORDER.map((id) => {
+                    const stat = bannerStats[id];
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => handleDownloadCsv(id)}
+                        className="rounded-lg bg-surface border border-line px-3 py-2.5 text-left hover:border-line-strong hover:bg-surface-hover transition-colors cursor-pointer space-y-1"
+                      >
+                        <div className="text-xs font-medium text-ink truncate">
+                          {BANNER_META[id].shortTitle}
+                        </div>
+                        <div className="text-[11px] font-mono-nums text-ink-muted">
+                          Круток: {stat.totalPulls}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Account Summary */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3">
+                  <div className="text-[11px] text-ink-muted">Всего круток</div>
+                  <div className="text-base font-semibold font-mono-nums text-ink mt-0.5">
+                    {accountSummary.totalPulls}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3">
+                  <div className="text-[11px] text-ink-muted">Выпало 5★</div>
+                  <div className="text-base font-semibold font-mono-nums text-accent-hover mt-0.5">
+                    {accountSummary.total5}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3">
+                  <div className="text-[11px] text-ink-muted">Выпало 4★</div>
+                  <div className="text-base font-semibold font-mono-nums text-rarity-4 mt-0.5">
+                    {accountSummary.total4}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3">
+                  <div className="text-[11px] text-ink-muted">Своих в каталоге</div>
+                  <div className="text-base font-semibold font-mono-nums text-sky-300 mt-0.5">
+                    {customCatalog.customItems.length}
+                  </div>
                 </div>
               </div>
 
               {/* Demo & Danger Zone */}
-              <div className="rounded-xl bg-[#0B101B] border border-[#1E293B] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="rounded-xl bg-canvas border border-line p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-medium text-[#F1F5F9]">
+                  <div className="text-sm font-medium text-ink">
                     Тестовые данные и сброс
                   </div>
-                  <p className="text-xs text-[#94A3B8]">
+                  <p className="text-xs text-ink-muted">
                     Можно загрузить пример с реалистичными крутками для проверки оболочки или полностью очистить всё.
                   </p>
                 </div>
@@ -518,7 +817,7 @@ export function ImportBackupModal({
                       onLoadDemo();
                       setStatusMessage('Демо-данные загружены во все 5 баннеров.');
                     }}
-                    className="px-3 py-2 rounded-lg bg-[#1E293B] text-xs font-medium text-[#F1F5F9] hover:bg-[#2A3950] cursor-pointer"
+                    className="px-3 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer"
                   >
                     Загрузить пример
                   </button>
@@ -547,7 +846,7 @@ export function ImportBackupModal({
                       <button
                         type="button"
                         onClick={() => setConfirmClear(false)}
-                        className="px-2.5 py-2 rounded-lg bg-[#1E293B] text-xs text-[#E2E8F0] cursor-pointer"
+                        className="px-2.5 py-2 rounded-lg bg-control text-xs text-ink-soft cursor-pointer"
                       >
                         Отмена
                       </button>
