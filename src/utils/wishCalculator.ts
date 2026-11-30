@@ -1,5 +1,6 @@
 import type {
   AggregatedItemStat,
+  BannerDropResult,
   BannerId,
   BannersStore,
   BannerState,
@@ -10,6 +11,33 @@ import type {
   DropEvent,
   ItemOverride,
 } from '../types/wish';
+
+export const DEFAULT_STANDARD_5STAR_IDS = new Set<string>([
+  // Standard 5★ characters
+  'avatar:10000003', // Джинн
+  'avatar:10000016', // Дилюк
+  'avatar:10000035', // Ци Ци
+  'avatar:10000041', // Мона
+  'avatar:10000042', // Кэ Цин
+  'avatar:10000069', // Тигнари
+  'avatar:10000079', // Дэхья
+  'avatar:10000109', // Мидзуки
+  // Standard 5★ weapons
+  'weapon:11501', // Меч Сокола
+  'weapon:11502', // Небесный меч
+  'weapon:12501', // Небесное величие
+  'weapon:12502', // Волчья погибель
+  'weapon:13502', // Небесная ось
+  'weapon:13505', // Нефритовый коршун
+  'weapon:14501', // Небесный атлас
+  'weapon:14502', // Молитва святым ветрам
+  'weapon:15501', // Небесное крыло
+  'weapon:15502', // Лук Амос
+]);
+
+export function supportsRateUpTracking(bannerId: BannerId): boolean {
+  return bannerId === 'character' || bannerId === 'weapon';
+}
 
 export interface BannerMeta {
   id: BannerId;
@@ -111,14 +139,31 @@ export function applyItemOverrides(
 ): CatalogItem {
   const iconOv = customCatalog.iconOverrides[item.id];
   const itemOv = customCatalog.itemOverrides?.[item.id];
-  if (!iconOv && !itemOv) return item;
-  return {
+  const effectiveRank = itemOv?.rank ?? item.rank;
+  const effectiveStandard =
+    effectiveRank === 5
+      ? typeof itemOv?.isStandard === 'boolean'
+        ? itemOv.isStandard
+        : typeof item.isStandard === 'boolean'
+          ? item.isStandard
+          : DEFAULT_STANDARD_5STAR_IDS.has(item.id)
+      : false;
+
+  if (!iconOv && !itemOv && !effectiveStandard && !item.isStandard) return item;
+
+  const next: CatalogItem = {
     ...item,
     ...(itemOv?.name ? { name: itemOv.name } : {}),
     ...(itemOv?.kind ? { kind: itemOv.kind } : {}),
     ...(itemOv?.rank ? { rank: itemOv.rank } : {}),
     ...(iconOv ? { customImage: iconOv } : {}),
   };
+  if (effectiveStandard) {
+    next.isStandard = true;
+  } else {
+    delete next.isStandard;
+  }
+  return next;
 }
 
 export function buildCatalogMap(
@@ -158,6 +203,10 @@ export function computeBannerStats(
   let count5 = 0;
   let sumPity4 = 0;
   let sumPity5 = 0;
+  let win5050Wins = 0;
+  let win5050Losses = 0;
+  let hasGuaranteed = false;
+  const trackRateUp = supportsRateUpTracking(bannerId);
 
   const occurrenceCounters = new Map<string, number>();
 
@@ -167,11 +216,27 @@ export function computeBannerStats(
     runningTotal += step;
 
     let pityCount: number;
+    let bannerResult: BannerDropResult | undefined;
     if (item.rank === 5) {
       pityCount = runningTotal - last5Total;
       last5Total = runningTotal;
       count5 += 1;
       sumPity5 += pityCount;
+
+      if (trackRateUp) {
+        if (item.isStandard) {
+          bannerResult = 'loss';
+          win5050Losses += 1;
+          hasGuaranteed = true;
+        } else if (hasGuaranteed) {
+          bannerResult = 'guaranteed';
+          hasGuaranteed = false;
+        } else {
+          bannerResult = 'win';
+          win5050Wins += 1;
+          hasGuaranteed = false;
+        }
+      }
     } else {
       pityCount = runningTotal - last4Total;
       last4Total = runningTotal;
@@ -193,6 +258,7 @@ export function computeBannerStats(
       totalPull: runningTotal,
       pityCount,
       occurrenceNumber,
+      ...(bannerResult ? { bannerResult } : {}),
       note: drop.note,
       createdAt: drop.createdAt,
     };
@@ -202,6 +268,7 @@ export function computeBannerStats(
   const totalPulls = runningTotal + emptyPulls;
   const pity4Now = totalPulls - last4Total;
   const pity5Now = totalPulls - last5Total;
+  const totalChecks = win5050Wins + win5050Losses;
 
   return {
     bannerId,
@@ -213,6 +280,13 @@ export function computeBannerStats(
     count5,
     avgPity5: count5 > 0 ? Math.round((sumPity5 / count5) * 10) / 10 : null,
     avgPity4: count4 > 0 ? Math.round((sumPity4 / count4) * 10) / 10 : null,
+    win5050Wins,
+    win5050Losses,
+    win5050Rate:
+      trackRateUp && totalChecks > 0
+        ? Math.round((win5050Wins / totalChecks) * 1000) / 10
+        : null,
+    nextIsGuaranteed: trackRateUp ? hasGuaranteed : false,
     rows,
   };
 }

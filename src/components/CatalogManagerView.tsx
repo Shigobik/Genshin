@@ -13,10 +13,13 @@ import type { CatalogItem, ItemKind, ItemOverride, ItemRank } from '../types/wis
 import { compressImageFileToDataUrl, normalizeNameKey } from '../utils/wishCalculator';
 import {
   CatalogIcon,
+  ItemMetaLine,
   KindFilterToggle,
   RankFilterToggle,
   SearchInput,
   ShowMoreButton,
+  StandardFilterToggle,
+  ToggleSwitch,
   useBodyScrollLock,
 } from './UiControls';
 
@@ -39,6 +42,7 @@ interface CatalogManagerViewProps {
       name: string;
       kind: ItemKind;
       rank: ItemRank;
+      isStandard?: boolean;
       customImage?: string;
       resetImage?: boolean;
     }
@@ -73,17 +77,19 @@ export function CatalogManagerView({
   const [search, setSearch] = useState('');
   const [rankFilter, setRankFilter] = useState<'all' | 5 | 4>('all');
   const [kindFilter, setKindFilter] = useState<'all' | 'character' | 'weapon'>('all');
+  const [standardFilter, setStandardFilter] = useState<'all' | 'event' | 'standard'>('all');
   const [visibleLimit, setVisibleLimit] = useState(120);
 
   useEffect(() => {
     setVisibleLimit(120);
-  }, [search, rankFilter, kindFilter]);
+  }, [search, rankFilter, kindFilter, standardFilter]);
 
   // Shared Create / Edit modal state
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
   const [formName, setFormName] = useState(() => initialCreateName);
   const [formKind, setFormKind] = useState<ItemKind>('character');
   const [formRank, setFormRank] = useState<ItemRank>(5);
+  const [formIsStandard, setFormIsStandard] = useState(false);
   const [formImage, setFormImage] = useState<string | undefined>(undefined);
   const [formResetImage, setFormResetImage] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -99,6 +105,7 @@ export function CatalogManagerView({
     setFormName(initialCreateName);
     setFormKind('character');
     setFormRank(5);
+    setFormIsStandard(false);
     setFormImage(undefined);
     setFormResetImage(false);
     setFormError(null);
@@ -111,6 +118,12 @@ export function CatalogManagerView({
     return catalog.filter((item) => {
       if (rankFilter !== 'all' && item.rank !== rankFilter) return false;
       if (kindFilter !== 'all' && item.kind !== kindFilter) return false;
+      if (standardFilter === 'standard' && (item.rank !== 5 || !item.isStandard)) {
+        return false;
+      }
+      if (standardFilter === 'event' && (item.rank !== 5 || item.isStandard)) {
+        return false;
+      }
       if (!q) return true;
       return (
         normalizeNameKey(item.name).includes(q) ||
@@ -118,7 +131,7 @@ export function CatalogManagerView({
         Boolean(item.aliases?.some((a) => normalizeNameKey(a).includes(q)))
       );
     });
-  }, [catalog, search, rankFilter, kindFilter]);
+  }, [catalog, search, rankFilter, kindFilter, standardFilter]);
 
   const closeModal = () => {
     setEditingItem(null);
@@ -133,6 +146,7 @@ export function CatalogManagerView({
     setFormName(initialCreateName);
     setFormKind('character');
     setFormRank(5);
+    setFormIsStandard(false);
     setFormImage(undefined);
     setFormResetImage(false);
     setFormError(null);
@@ -145,6 +159,7 @@ export function CatalogManagerView({
     setFormName(item.name);
     setFormKind(item.kind);
     setFormRank(item.rank);
+    setFormIsStandard(item.rank === 5 && Boolean(item.isStandard));
     setFormImage(item.customImage);
     setFormResetImage(false);
     setFormError(null);
@@ -172,11 +187,14 @@ export function CatalogManagerView({
       return;
     }
 
+    const effectiveStandard = formRank === 5 ? formIsStandard : false;
+
     if (editingItem) {
       onSaveItemEdit(editingItem.id, {
         name: trimmed,
         kind: formKind,
         rank: formRank,
+        isStandard: effectiveStandard,
         customImage: formImage,
         resetImage: formResetImage,
       });
@@ -189,9 +207,11 @@ export function CatalogManagerView({
       name: trimmed,
       kind: formKind,
       rank: formRank,
+      ...(effectiveStandard ? { isStandard: true } : {}),
       customImage: formImage,
     });
     setFormName('');
+    setFormIsStandard(false);
     setFormImage(undefined);
     setFormResetImage(false);
     setFormError(null);
@@ -254,7 +274,7 @@ export function CatalogManagerView({
         </div>
       )}
 
-      {/* Standardized Search & Two Unified Filters */}
+      {/* Standardized Search & Three Unified Filters */}
       <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <SearchInput
           value={search}
@@ -265,6 +285,7 @@ export function CatalogManagerView({
         <div className="flex flex-wrap items-center gap-2.5">
           <RankFilterToggle value={rankFilter} onChange={setRankFilter} />
           <KindFilterToggle value={kindFilter} onChange={setKindFilter} />
+          <StandardFilterToggle value={standardFilter} onChange={setStandardFilter} />
         </div>
       </div>
 
@@ -287,25 +308,25 @@ export function CatalogManagerView({
                   <div className="text-sm font-medium text-ink truncate">
                     {item.name}
                   </div>
-                  <div className="text-xs text-ink-muted flex items-center gap-1.5 flex-wrap">
-                    <span className={item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'}>
-                      {item.rank}★
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{item.kind === 'character' ? 'Персонаж' : 'Оружие'}</span>
-                    {item.isCustom && (
+                  <ItemMetaLine
+                    item={item}
+                    extra={
                       <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-sky-300">Свой</span>
+                        {item.isCustom && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-sky-300">Свой</span>
+                          </>
+                        )}
+                        {!item.isCustom && isModified && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-emerald-300">Правка</span>
+                          </>
+                        )}
                       </>
-                    )}
-                    {!item.isCustom && isModified && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-emerald-300">Правка</span>
-                      </>
-                    )}
-                  </div>
+                    }
+                  />
                 </div>
               </div>
 
@@ -383,7 +404,7 @@ export function CatalogManagerView({
       {/* Shared Create / Edit Item Modal */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs overflow-y-auto flex items-start sm:items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label={
@@ -397,7 +418,7 @@ export function CatalogManagerView({
         >
           <form
             onSubmit={handleSubmitModal}
-            className="w-full max-w-md rounded-xl bg-surface border border-line shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-xl bg-surface border border-line shadow-2xl overflow-hidden my-auto"
           >
             <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
               <h3 className="text-base font-semibold text-ink">
@@ -440,9 +461,13 @@ export function CatalogManagerView({
                   >
                     {formName.trim() || editingItem?.name || 'Новая запись'}
                   </div>
-                  <div className="text-xs text-ink-muted">
-                    {formRank}★ · {formKind === 'character' ? 'Персонаж' : 'Оружие'}
-                  </div>
+                  <ItemMetaLine
+                    item={{
+                      rank: formRank,
+                      kind: formKind,
+                      isStandard: formRank === 5 ? formIsStandard : false,
+                    }}
+                  />
                 </div>
               </div>
 
@@ -548,6 +573,24 @@ export function CatalogManagerView({
                   </div>
                 </div>
               </div>
+
+              {formRank === 5 && (
+                <div className="flex items-center justify-between gap-4 rounded-lg bg-canvas border border-line px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-ink">
+                      Стандартный предмет (5★)
+                    </div>
+                    <div className="text-[11px] text-ink-muted mt-0.5">
+                      Учитывается как проигрыш в ивентовых баннерах
+                    </div>
+                  </div>
+                  <ToggleSwitch
+                    checked={formIsStandard}
+                    onChange={setFormIsStandard}
+                    ariaLabel="Стандартный предмет 5★"
+                  />
+                </div>
+              )}
 
               {formError && <p className="text-xs text-rose-300">{formError}</p>}
             </div>

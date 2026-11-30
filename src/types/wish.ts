@@ -19,6 +19,7 @@ export interface CatalogItem {
   element?: string;
   weaponType?: string;
   isCustom?: boolean;
+  isStandard?: boolean;
 }
 
 export interface DropEvent {
@@ -40,6 +41,7 @@ export interface ItemOverride {
   name?: string;
   kind?: ItemKind;
   rank?: ItemRank;
+  isStandard?: boolean;
 }
 
 export interface CustomCatalogStore {
@@ -56,6 +58,8 @@ export interface WishTrackerBackup {
   customCatalog: CustomCatalogStore;
 }
 
+export type BannerDropResult = 'win' | 'loss' | 'guaranteed';
+
 export interface ComputedDropRow {
   id: string;
   index: number;
@@ -66,6 +70,7 @@ export interface ComputedDropRow {
   totalPull: number;
   pityCount: number;
   occurrenceNumber: number;
+  bannerResult?: BannerDropResult;
   note?: string;
   createdAt: number;
 }
@@ -80,6 +85,10 @@ export interface ComputedBannerStats {
   count5: number;
   avgPity5: number | null;
   avgPity4: number | null;
+  win5050Wins: number;
+  win5050Losses: number;
+  win5050Rate: number | null;
+  nextIsGuaranteed: boolean;
   rows: ComputedDropRow[];
 }
 

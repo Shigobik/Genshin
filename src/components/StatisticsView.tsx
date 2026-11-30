@@ -11,6 +11,7 @@ import {
   computeAllStatistics,
   formatConstellationOrRefinement,
   normalizeNameKey,
+  supportsRateUpTracking,
 } from '../utils/wishCalculator';
 import { CatalogIcon, SearchInput } from './UiControls';
 
@@ -119,6 +120,9 @@ export function StatisticsView({ bannerStats, onSelectBanner }: StatisticsViewPr
                 <th className="py-3 px-5">Баннер</th>
                 <th className="py-3 px-4 text-right whitespace-nowrap">4★ дропы</th>
                 <th className="py-3 px-4 text-right whitespace-nowrap">5★ дропы</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap hidden md:table-cell">
+                  Победы 50/50
+                </th>
                 <th className="py-3 px-4 text-right whitespace-nowrap hidden sm:table-cell">
                   Средний 5★
                 </th>
@@ -128,6 +132,8 @@ export function StatisticsView({ bannerStats, onSelectBanner }: StatisticsViewPr
             <tbody className="divide-y divide-line/80">
               {BANNER_ORDER.map((id) => {
                 const stat = bannerStats[id];
+                const totalChecks = stat.win5050Wins + stat.win5050Losses;
+                const hasRateUp = supportsRateUpTracking(id);
                 return (
                   <tr
                     key={id}
@@ -143,6 +149,18 @@ export function StatisticsView({ bannerStats, onSelectBanner }: StatisticsViewPr
                     <td className="py-3 px-4 text-right font-mono-nums text-accent-hover">
                       {stat.count5}
                     </td>
+                    <td className="py-3 px-4 text-right font-mono-nums text-ink-soft hidden md:table-cell whitespace-nowrap">
+                      {hasRateUp && stat.win5050Rate !== null ? (
+                        <span>
+                          <span className="text-emerald-300">{stat.win5050Rate}%</span>{' '}
+                          <span className="text-xs text-ink-subtle">
+                            ({stat.win5050Wins}/{totalChecks})
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-ink-subtle">—</span>
+                      )}
+                    </td>
                     <td className="py-3 px-4 text-right font-mono-nums text-ink-muted hidden sm:table-cell">
                       {stat.avgPity5 !== null ? stat.avgPity5 : '—'}
                     </td>
@@ -152,21 +170,45 @@ export function StatisticsView({ bannerStats, onSelectBanner }: StatisticsViewPr
                   </tr>
                 );
               })}
-              <tr className="bg-surface-sub font-semibold">
-                <td className="py-3 px-5 text-ink">Всего по аккаунту</td>
-                <td className="py-3 px-4 text-right font-mono-nums text-rarity-4">
-                  {summary.total4}
-                </td>
-                <td className="py-3 px-4 text-right font-mono-nums text-accent-hover">
-                  {summary.total5}
-                </td>
-                <td className="py-3 px-4 text-right font-mono-nums text-ink-body hidden sm:table-cell">
-                  {summary.avgPity5 !== null ? summary.avgPity5 : '—'}
-                </td>
-                <td className="py-3 px-5 text-right font-mono-nums text-ink">
-                  {summary.totalPulls}
-                </td>
-              </tr>
+              {(() => {
+                const eventWins =
+                  bannerStats.character.win5050Wins + bannerStats.weapon.win5050Wins;
+                const eventChecks =
+                  eventWins +
+                  bannerStats.character.win5050Losses +
+                  bannerStats.weapon.win5050Losses;
+                const eventRate =
+                  eventChecks > 0 ? Math.round((eventWins / eventChecks) * 1000) / 10 : null;
+                return (
+                  <tr className="bg-surface-sub font-semibold">
+                    <td className="py-3 px-5 text-ink">Всего по аккаунту</td>
+                    <td className="py-3 px-4 text-right font-mono-nums text-rarity-4">
+                      {summary.total4}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono-nums text-accent-hover">
+                      {summary.total5}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono-nums text-ink-body hidden md:table-cell whitespace-nowrap">
+                      {eventRate !== null ? (
+                        <span>
+                          <span className="text-emerald-300">{eventRate}%</span>{' '}
+                          <span className="text-xs text-ink-muted font-normal">
+                            ({eventWins}/{eventChecks})
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-ink-subtle font-normal">—</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono-nums text-ink-body hidden sm:table-cell">
+                      {summary.avgPity5 !== null ? summary.avgPity5 : '—'}
+                    </td>
+                    <td className="py-3 px-5 text-right font-mono-nums text-ink">
+                      {summary.totalPulls}
+                    </td>
+                  </tr>
+                );
+              })()}
             </tbody>
           </table>
         </div>

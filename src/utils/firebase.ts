@@ -77,6 +77,47 @@ export function handleFirestoreError(
   throw new Error(serialized);
 }
 
+export function formatCloudSyncError(error: unknown): string {
+  let raw = error instanceof Error ? error.message : String(error ?? '');
+  try {
+    const parsed = JSON.parse(raw) as Partial<FirestoreErrorInfo>;
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
+      raw = parsed.error;
+    }
+  } catch {
+    // Plain error string
+  }
+
+  const lower = raw.toLowerCase();
+  if (lower.includes('quota exceeded')) {
+    return 'Превышена дневная квота облачной базы (лимит обновится завтра).';
+  }
+  if (
+    lower.includes('exceeds the maximum allowed size') ||
+    lower.includes('maximum size') ||
+    lower.includes('1048576')
+  ) {
+    return 'Превышен лимит 1 МБ на документ (удалите часть тяжёлых своих картинок).';
+  }
+  if (lower.includes('permission') || lower.includes('insufficient permissions')) {
+    return 'Нет прав на запись в облако (проверьте вход через Google и правила доступа).';
+  }
+  if (lower.includes('unauthorized-domain') || lower.includes('auth/unauthorized-domain')) {
+    return 'Домен сайта не добавлен в разрешённые домены Firebase Authentication.';
+  }
+  if (lower.includes('popup-closed-by-user')) {
+    return 'Окно входа через Google было закрыто до завершения.';
+  }
+  if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
+    return 'Нет связи с сервером облака. Проверьте интернет-соединение.';
+  }
+  if (lower.includes('unsupported field value: undefined')) {
+    return 'Обнаружены пустые некорректные поля в данных для облака.';
+  }
+
+  return raw ? `Ошибка облака: ${raw.slice(0, 140)}` : 'Не удалось синхронизировать с облаком.';
+}
+
 export async function testFirestoreConnection(): Promise<boolean> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
@@ -131,25 +172,47 @@ export async function ensureUserProfileDoc(userId: string): Promise<void> {
   }
 }
 
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function sanitizeBannerPayload(bannerId: BannerId, bannerData: BannerState, updatedAt: string) {
+  const rawDrops = Array.isArray(bannerData.drops) ? bannerData.drops.slice(0, 5000) : [];
   return {
     bannerId,
     emptyPulls: Math.max(0, Math.min(1000, Math.round(Number(bannerData.emptyPulls) || 0))),
-    drops: Array.isArray(bannerData.drops) ? bannerData.drops.slice(0, 5000) : [],
+    drops: stripUndefinedDeep(rawDrops),
     updatedAt,
   };
 }
 
 function sanitizeCatalogPayload(customCatalog: CustomCatalogStore, updatedAt: string) {
+  const rawItems = Array.isArray(customCatalog.customItems)
+    ? customCatalog.customItems.slice(0, 500)
+    : [];
+  const rawIgnored = Array.isArray(customCatalog.ignoredSyncIds)
+    ? customCatalog.ignoredSyncIds.slice(0, 1000).filter((id): id is string => typeof id === 'string')
+    : [];
+
   return {
-    customItems: Array.isArray(customCatalog.customItems)
-      ? customCatalog.customItems.slice(0, 500)
-      : [],
-    iconOverrides: customCatalog.iconOverrides ?? {},
-    itemOverrides: customCatalog.itemOverrides ?? {},
-    ignoredSyncIds: Array.isArray(customCatalog.ignoredSyncIds)
-      ? customCatalog.ignoredSyncIds.slice(0, 1000)
-      : [],
+    customItems: stripUndefinedDeep(rawItems),
+    iconOverrides: stripUndefinedDeep(customCatalog.iconOverrides ?? {}),
+    itemOverrides: stripUndefinedDeep(customCatalog.itemOverrides ?? {}),
+    ignoredSyncIds: rawIgnored,
     updatedAt,
   };
 }

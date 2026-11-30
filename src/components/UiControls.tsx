@@ -480,6 +480,78 @@ export function KindFilterToggle({
   );
 }
 
+interface StandardFilterToggleProps {
+  value: 'all' | 'event' | 'standard';
+  onChange: (value: 'all' | 'event' | 'standard') => void;
+  surface?: 'page' | 'modal';
+}
+
+export function StandardFilterToggle({
+  value,
+  onChange,
+  surface = 'page',
+}: StandardFilterToggleProps) {
+  const bgClass = surface === 'modal' ? 'bg-canvas' : 'bg-surface';
+  const padClass = surface === 'modal' ? 'px-2.5' : 'px-3';
+
+  return (
+    <div
+      className={`inline-flex items-center gap-1 p-1 rounded-lg ${bgClass} border border-line shrink-0`}
+    >
+      {(
+        [
+          { key: 'all', label: 'Все' },
+          { key: 'event', label: 'Ивентовые' },
+          { key: 'standard', label: 'Стандартные' },
+        ] as const
+      ).map((opt) => (
+        <button
+          key={opt.key}
+          type="button"
+          onClick={() => onChange(opt.key)}
+          className={`${padClass} py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+            value === opt.key
+              ? 'bg-control text-ink'
+              : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+interface ItemMetaLineProps {
+  item: Pick<CatalogItem, 'rank' | 'kind' | 'isStandard'>;
+  size?: 'xs' | 'sm';
+  extra?: ReactNode;
+}
+
+export function ItemMetaLine({
+  item,
+  size = 'sm',
+  extra,
+}: ItemMetaLineProps) {
+  const sizeClass = size === 'xs' ? 'text-[11px]' : 'text-xs';
+  return (
+    <div className={`${sizeClass} text-ink-muted flex items-center gap-1.5 flex-wrap`}>
+      <span className={item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'}>
+        {item.rank}★
+      </span>
+      <span aria-hidden="true">·</span>
+      <span>{item.kind === 'character' ? 'Персонаж' : 'Оружие'}</span>
+      {item.rank === 5 && item.isStandard && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="text-ink-body">Стандарт</span>
+        </>
+      )}
+      {extra}
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /* Item icon with multi-source fallback                                       */
 /* -------------------------------------------------------------------------- */
@@ -555,7 +627,60 @@ export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Undo Toast with progress bar & countdown timer                             */
+/* Brand Star Icon (Wish / Primogem emblem)                                   */
+/* -------------------------------------------------------------------------- */
+
+export function BrandStarIcon({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 64 64"
+      aria-hidden="true"
+      className={`shrink-0 ${className}`}
+    >
+      <defs>
+        <linearGradient id="brand-top" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stopColor="#38bdf8" />
+          <stop offset="100%" stopColor="#818cf8" />
+        </linearGradient>
+        <linearGradient id="brand-bottom" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stopColor="#c084fc" />
+          <stop offset="100%" stopColor="#f43f5e" />
+        </linearGradient>
+        <linearGradient id="brand-left" x1="0%" y1="50%" x2="100%" y2="50%">
+          <stop offset="0%" stopColor="#ec4899" />
+          <stop offset="100%" stopColor="#818cf8" />
+        </linearGradient>
+        <linearGradient id="brand-right" x1="0%" y1="50%" x2="100%" y2="50%">
+          <stop offset="0%" stopColor="#818cf8" />
+          <stop offset="100%" stopColor="#06b6d4" />
+        </linearGradient>
+        <radialGradient id="brand-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+          <stop offset="45%" stopColor="#fef08a" stopOpacity="0.9" />
+          <stop offset="75%" stopColor="#fbbf24" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g>
+        <polygon points="32,7 39,26 32,32 25,26" fill="url(#brand-top)" />
+        <polygon points="32,57 39,38 32,32 25,38" fill="url(#brand-bottom)" />
+        <polygon points="7,32 26,25 32,32 26,39" fill="url(#brand-left)" />
+        <polygon points="57,32 38,25 32,32 38,39" fill="url(#brand-right)" />
+        <polygon points="32,32 39,26 45,32 38,39" fill="#38bdf8" fillOpacity="0.6" />
+        <polygon points="32,32 25,26 19,32 26,39" fill="#ec4899" fillOpacity="0.6" />
+        <polygon points="32,32 26,25 32,19 39,26" fill="#67e8f9" fillOpacity="0.5" />
+        <polygon points="32,32 26,39 32,45 38,39" fill="#e11d48" fillOpacity="0.5" />
+        <circle cx="32" cy="32" r="14" fill="url(#brand-glow)" />
+        <polygon points="32,20 34.5,29.5 44,32 34.5,34.5 32,44 29.5,34.5 20,32 29.5,29.5" fill="#ffffff" />
+        <polygon points="32,23 33.5,30.5 41,32 33.5,33.5 32,41 30.5,33.5 23,32 30.5,30.5" fill="#fef08a" />
+      </g>
+    </svg>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Undo Toast with circular countdown timer                                   */
 /* -------------------------------------------------------------------------- */
 
 export interface UndoToastProps {
@@ -593,33 +718,58 @@ export function UndoToast({
     return () => window.clearInterval(interval);
   }, [durationMs]);
 
-  const progressPercent = Math.max(0, Math.min(100, (remainingMs / durationMs) * 100));
-  const secondsLeft = Math.ceil(remainingMs / 1000);
+  const progress = Math.max(0, Math.min(1, remainingMs / durationMs));
+  const secondsLeft = Math.max(1, Math.ceil(remainingMs / 1000));
+  const radius = 11;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - progress);
 
   return (
     <div
       role="status"
-      className="rounded-xl bg-surface-active border border-line-strong px-4 py-3 shadow-2xl flex items-center gap-4 text-sm relative overflow-hidden backdrop-blur-xs select-none"
+      className="rounded-xl bg-surface-active border border-line-strong px-4 py-2.5 shadow-2xl flex items-center gap-3.5 text-sm backdrop-blur-xs select-none"
     >
       <span className="text-ink-soft">{label}</span>
       <button
         type="button"
         onClick={onUndo}
-        className="text-accent-hover hover:text-accent-text font-medium whitespace-nowrap cursor-pointer flex items-center gap-1.5 transition-colors"
+        className="text-accent-hover hover:text-accent-text font-medium whitespace-nowrap cursor-pointer flex items-center gap-2 transition-colors"
       >
         <span>Отменить</span>
-        <span className="text-xs font-mono-nums text-ink-muted bg-surface/80 border border-line px-1.5 py-0.5 rounded">
-          {secondsLeft}с
+        <span className="relative w-7 h-7 inline-flex items-center justify-center shrink-0">
+          <svg
+            viewBox="0 0 28 28"
+            className="w-7 h-7 -rotate-90"
+            aria-hidden="true"
+          >
+            <circle
+              cx="14"
+              cy="14"
+              r={radius}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className="text-line-strong"
+            />
+            <circle
+              cx="14"
+              cy="14"
+              r={radius}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+              className="text-accent transition-[stroke-dashoffset] duration-75 ease-linear"
+            />
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center text-[11px] font-mono-nums font-semibold text-ink-soft">
+            {secondsLeft}
+          </span>
         </span>
       </button>
-
-      {/* Visual progress bar at bottom */}
-      <div className="absolute bottom-0 left-0 right-0 h-1 bg-line/40">
-        <div
-          className="h-full bg-accent transition-[width] duration-75 ease-linear"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
     </div>
   );
 }
+

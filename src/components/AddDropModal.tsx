@@ -9,6 +9,7 @@ import type {
 import { BANNER_META, normalizeNameKey } from '../utils/wishCalculator';
 import {
   CatalogIcon,
+  ItemMetaLine,
   KindFilterToggle,
   NumberInput,
   RankFilterToggle,
@@ -605,12 +606,15 @@ export function AddDropModal({
                         <span className="text-sm font-medium text-ink truncate flex-1">
                           {item.name}
                         </span>
-                        <span
-                          className={`text-xs font-mono-nums shrink-0 ${
-                            item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
-                          }`}
-                        >
-                          {item.rank}★
+                        <span className="text-xs font-mono-nums shrink-0 flex items-center gap-1.5">
+                          {item.rank === 5 && item.isStandard && (
+                            <span className="text-[11px] text-ink-muted">Стандарт</span>
+                          )}
+                          <span
+                            className={item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'}
+                          >
+                            {item.rank}★
+                          </span>
                         </span>
                       </button>
                     );
@@ -721,9 +725,7 @@ export function AddDropModal({
                         >
                           {card.item.name}
                         </div>
-                        <div className="text-xs text-ink-muted">
-                          {card.item.kind === 'character' ? 'Персонаж' : 'Оружие'} · {card.item.rank}★
-                        </div>
+                        <ItemMetaLine item={card.item} />
                       </div>
                     </div>
 
@@ -794,9 +796,7 @@ export function AddDropModal({
                           >
                             {row.item.name}
                           </div>
-                          <div className="text-xs text-ink-muted">
-                            {row.item.kind === 'character' ? 'Персонаж' : 'Оружие'} · {row.item.rank}★
-                          </div>
+                          <ItemMetaLine item={row.item} />
                         </div>
                       </div>
 

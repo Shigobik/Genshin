@@ -17,6 +17,7 @@ import {
 } from '../utils/wishCalculator';
 import {
   CatalogIcon,
+  ItemMetaLine,
   NavTabs,
   NumberInput,
   SelectField,
@@ -593,10 +594,7 @@ export function ImportBackupModal({
                                         >
                                           {item.name}
                                         </div>
-                                        <div className="text-[11px] text-ink-muted">
-                                          {item.kind === 'character' ? 'Персонаж' : 'Оружие'} ·{' '}
-                                          {item.rank}★
-                                        </div>
+                                        <ItemMetaLine item={item} size="xs" />
                                       </div>
                                     </div>
                                   ) : (

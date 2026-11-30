@@ -20,6 +20,7 @@ import {
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
+  formatCloudSyncError,
   signInWithGoogle,
   logoutUser,
   saveBannerToFirestore,
@@ -30,10 +31,12 @@ import {
 import { AddDropModal } from './components/AddDropModal';
 import { CatalogManagerView } from './components/CatalogManagerView';
 import { ImportBackupModal } from './components/ImportBackupModal';
-import { SettingsModal } from './components/SettingsModal';
+import { ChangelogModal, SettingsModal } from './components/SettingsModal';
 import { StatisticsView } from './components/StatisticsView';
 import {
+  BrandStarIcon,
   CatalogIcon,
+  ItemMetaLine,
   KindFilterToggle,
   NavTabs,
   NumberInput,
@@ -44,6 +47,7 @@ import {
   UndoToast,
 } from './components/UiControls';
 import type {
+  BannerDropResult,
   BannerId,
   BannersStore,
   BannerState,
@@ -67,9 +71,24 @@ import {
   computeBannerStats,
   createEmptyBannersStore,
   createEmptyCustomCatalog,
+  DEFAULT_STANDARD_5STAR_IDS,
   formatConstellationOrRefinement,
   normalizeNameKey,
+  supportsRateUpTracking,
 } from './utils/wishCalculator';
+
+function formatBannerResultMeta(result: BannerDropResult): {
+  label: string;
+  className: string;
+} {
+  if (result === 'win') {
+    return { label: 'Победа', className: 'text-emerald-300' };
+  }
+  if (result === 'loss') {
+    return { label: 'Проигрыш', className: 'text-rose-300' };
+  }
+  return { label: 'Гарант', className: 'text-sky-300' };
+}
 
 const STORAGE_KEY_BANNERS = 'genshin_wishes_banners_v1';
 const STORAGE_KEY_CUSTOM = 'genshin_wishes_custom_catalog_v1';
@@ -205,7 +224,7 @@ export default function App() {
 
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [cloudSyncing, setCloudSyncing] = useState(false);
-  const [cloudError, setCloudError] = useState(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
 
   // Banner table controls
   const [searchQuery, setSearchQuery] = useState('');
@@ -223,6 +242,7 @@ export default function App() {
   const [editingRow, setEditingRow] = useState<ComputedDropRow | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const [hiddenBanners, setHiddenBanners] = useState<BannerId[]>(() => loadHiddenBanners());
   const [showRecentInAddModal, setShowRecentInAddModal] = useState<boolean>(() =>
     loadShowRecentInAddModal()
@@ -318,7 +338,7 @@ export default function App() {
     pendingCatalogRef.current = false;
     isFlushingRef.current = true;
     setCloudSyncing(true);
-    setCloudError(false);
+    setCloudError(null);
 
     try {
       for (const id of bannerIdsToSave) {
@@ -332,10 +352,10 @@ export default function App() {
         await saveCatalogSettingsToFirestore(user.uid, snapshotCatalog);
         lastSyncedCatalogJsonRef.current = serializeCatalogStore(snapshotCatalog);
       }
-    } catch {
+    } catch (err) {
       for (const id of bannerIdsToSave) pendingBannersRef.current.add(id);
       if (shouldSaveCatalog) pendingCatalogRef.current = true;
-      setCloudError(true);
+      setCloudError(formatCloudSyncError(err));
     } finally {
       isFlushingRef.current = false;
       setCloudSyncing(false);
@@ -376,7 +396,7 @@ export default function App() {
       lastSyncedBannerJsonRef.current = {};
       lastSyncedCatalogJsonRef.current = '';
       cloudReadyRef.current = false;
-      setCloudError(false);
+      setCloudError(null);
       setFirebaseUser(u);
 
       if (!u) {
@@ -444,8 +464,8 @@ export default function App() {
           }
           setCloudSyncing(false);
         },
-        onError: () => {
-          setCloudError(true);
+        onError: (err) => {
+          setCloudError(formatCloudSyncError(err));
           setCloudSyncing(false);
         },
       });
@@ -505,11 +525,11 @@ export default function App() {
 
   const handleManualCloudSync = async () => {
     if (!firebaseUser) {
-      setCloudError(false);
+      setCloudError(null);
       try {
         await signInWithGoogle();
-      } catch {
-        setCloudError(true);
+      } catch (err) {
+        setCloudError(formatCloudSyncError(err));
       }
       return;
     }
@@ -522,15 +542,15 @@ export default function App() {
     pendingCatalogRef.current = false;
 
     setCloudSyncing(true);
-    setCloudError(false);
+    setCloudError(null);
     try {
       await saveUserDataToFirestore(firebaseUser.uid, banners, customCatalog);
       for (const id of BANNER_ORDER) {
         lastSyncedBannerJsonRef.current[id] = serializeBannerState(banners[id]);
       }
       lastSyncedCatalogJsonRef.current = serializeCatalogStore(customCatalog);
-    } catch {
-      setCloudError(true);
+    } catch (err) {
+      setCloudError(formatCloudSyncError(err));
     } finally {
       setCloudSyncing(false);
     }
@@ -711,23 +731,36 @@ export default function App() {
           ...prev,
           [payload.bannerId]: {
             ...target,
-            drops: target.drops.map((d) =>
-              d.id === payload.editId
-                ? { ...d, itemId: edited.itemId, step: edited.step, note: edited.note }
-                : d
-            ),
+            drops: target.drops.map((d) => {
+              if (d.id !== payload.editId) return d;
+              const updated: DropEvent = {
+                id: d.id,
+                itemId: edited.itemId,
+                step: edited.step,
+                createdAt: d.createdAt,
+              };
+              if (edited.note !== undefined && edited.note !== '') {
+                updated.note = edited.note;
+              }
+              return updated;
+            }),
           },
         };
       }
 
       const now = Date.now();
-      const newDrops: DropEvent[] = payload.items.map((item, idx) => ({
-        id: `drop_${now}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
-        itemId: item.itemId,
-        step: item.step,
-        note: item.note,
-        createdAt: now + idx,
-      }));
+      const newDrops: DropEvent[] = payload.items.map((item, idx) => {
+        const drop: DropEvent = {
+          id: `drop_${now}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+          itemId: item.itemId,
+          step: item.step,
+          createdAt: now + idx,
+        };
+        if (item.note !== undefined && item.note !== '') {
+          drop.note = item.note;
+        }
+        return drop;
+      });
 
       return {
         ...prev,
@@ -1026,11 +1059,13 @@ export default function App() {
       name: string;
       kind: ItemKind;
       rank: ItemRank;
+      isStandard?: boolean;
       customImage?: string;
       resetImage?: boolean;
     }
   ) => {
     setCustomCatalog((prev) => {
+      const nextStandard = patch.rank === 5 && Boolean(patch.isStandard);
       const isCustom = prev.customItems.some((c) => c.id === itemId);
       if (isCustom) {
         const nextIcons = { ...prev.iconOverrides };
@@ -1039,28 +1074,40 @@ export default function App() {
         delete nextItemOv[itemId];
         return {
           ...prev,
-          customItems: prev.customItems.map((c) =>
-            c.id === itemId
-              ? {
-                  ...c,
-                  name: patch.name,
-                  kind: patch.kind,
-                  rank: patch.rank,
-                  customImage: patch.resetImage ? undefined : patch.customImage,
-                }
-              : c
-          ),
+          customItems: prev.customItems.map((c) => {
+            if (c.id !== itemId) return c;
+            const updated: CatalogItem = {
+              ...c,
+              name: patch.name,
+              kind: patch.kind,
+              rank: patch.rank,
+            };
+            if (nextStandard) {
+              updated.isStandard = true;
+            } else {
+              delete updated.isStandard;
+            }
+            if (patch.resetImage) {
+              delete updated.customImage;
+            } else if (patch.customImage !== undefined) {
+              updated.customImage = patch.customImage;
+            }
+            return updated;
+          }),
           iconOverrides: nextIcons,
           itemOverrides: nextItemOv,
         };
       }
 
       const base = officialCatalog.find((o) => o.id === itemId);
+      const defaultStandard =
+        patch.rank === 5 && DEFAULT_STANDARD_5STAR_IDS.has(itemId);
       const nextItemOv = { ...(prev.itemOverrides ?? {}) };
       const ov: ItemOverride = {};
       if (!base || patch.name !== base.name) ov.name = patch.name;
       if (!base || patch.kind !== base.kind) ov.kind = patch.kind;
       if (!base || patch.rank !== base.rank) ov.rank = patch.rank;
+      if (nextStandard !== defaultStandard) ov.isStandard = nextStandard;
 
       if (Object.keys(ov).length > 0) {
         nextItemOv[itemId] = ov;
@@ -1085,24 +1132,33 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
-      {/* Top Bar: strict 3-zone single-row contract */}
+      {/* Top Bar: fixed 3-zone grid so center nav and neighbors never jump */}
       <header className="border-b border-line bg-canvas/95 sticky top-0 z-30 backdrop-blur-sm">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('banners');
-            }}
-            className="inline-flex items-baseline gap-2 text-lg font-semibold tracking-tight text-ink whitespace-nowrap shrink-0"
-          >
-            <span>Архив молитв</span>
-            <span className="text-[11px] font-mono-nums font-normal text-ink-subtle">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-4">
+          <div className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 justify-self-start">
+            <a
+              href="#top"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveTab('banners');
+              }}
+              className="inline-flex items-center gap-2.5 text-lg font-semibold tracking-tight text-ink group cursor-pointer"
+            >
+              <BrandStarIcon className="w-7 h-7 drop-shadow-sm group-hover:scale-105 transition-transform" />
+              <span>Архив молитв</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => setChangelogOpen(true)}
+              title="История версий и изменений"
+              aria-label={`Версия ${__APP_VERSION__}, открыть историю изменений`}
+              className="text-[11px] font-mono-nums font-normal text-ink-subtle hover:text-accent-hover transition-colors cursor-pointer px-1.5 py-0.5 rounded hover:bg-surface"
+            >
               v{__APP_VERSION__}
-            </span>
-          </a>
+            </button>
+          </div>
 
-          <nav aria-label="Разделы приложения" className="hidden md:block">
+          <nav aria-label="Разделы приложения" className="hidden md:block justify-self-center">
             <NavTabs
               size="header"
               value={activeTab}
@@ -1115,29 +1171,29 @@ export default function App() {
             />
           </nav>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 justify-self-end">
             {firebaseUser && (
               <button
                 type="button"
                 onClick={handleManualCloudSync}
                 disabled={cloudSyncing}
-                className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 transition-colors ${
+                className={`hidden sm:inline-flex items-center justify-center gap-1.5 min-w-[122px] px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 transition-colors ${
                   cloudError
                     ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
                     : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
                 }`}
                 title={
                   cloudError
-                    ? 'Не удалось синхронизировать с облаком. Нажмите, чтобы повторить.'
+                    ? `${cloudError} Нажмите, чтобы повторить.`
                     : cloudSyncing
                       ? 'Сохранение изменений в облако...'
                       : 'Изменения сохраняются в облако автоматически. Нажмите для полной синхронизации.'
                 }
               >
                 {cloudSyncing ? (
-                  <Cloud className="w-3.5 h-3.5 animate-pulse" />
+                  <Cloud className="w-3.5 h-3.5 animate-pulse shrink-0" />
                 ) : (
-                  <CloudCheck className="w-3.5 h-3.5" />
+                  <CloudCheck className="w-3.5 h-3.5 shrink-0" />
                 )}
                 <span>
                   {cloudError ? 'Повторить' : cloudSyncing ? 'Сохранение...' : 'В облаке'}
@@ -1232,6 +1288,32 @@ export default function App() {
             Импорт
           </button>
         </div>
+
+        {cloudError && (
+          <div className="rounded-lg bg-surface border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-3">
+            <span>{cloudError}</span>
+            <div className="flex items-center gap-3 shrink-0">
+              {firebaseUser && (
+                <button
+                  type="button"
+                  onClick={handleManualCloudSync}
+                  disabled={cloudSyncing}
+                  className="inline-flex items-center gap-1 text-accent-hover hover:text-accent-text cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Повторить
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setCloudError(null)}
+                className="text-ink-muted hover:text-ink cursor-pointer"
+              >
+                Скрыть
+              </button>
+            </div>
+          </div>
+        )}
 
         {catalogError && (
           <div className="rounded-lg bg-surface border border-amber-500/30 px-4 py-2.5 text-xs text-accent-text flex items-center justify-between gap-3">
@@ -1497,6 +1579,37 @@ export default function App() {
                     </button>
                   </div>
                 )}
+
+                {supportsRateUpTracking(selectedBanner) && (
+                  <div className="flex items-center gap-2 text-xs text-ink-muted font-mono-nums pl-1">
+                    <span
+                      className={
+                        activeStat.nextIsGuaranteed ? 'text-sky-300 font-medium' : 'text-ink-soft'
+                      }
+                    >
+                      {activeStat.nextIsGuaranteed
+                        ? 'Сейчас: Гарант'
+                        : selectedBanner === 'weapon'
+                          ? 'Сейчас: 75/25'
+                          : 'Сейчас: 50/50'}
+                    </span>
+                    {activeStat.win5050Rate !== null && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          Побед:{' '}
+                          <strong className="text-emerald-300 font-semibold">
+                            {activeStat.win5050Rate}%
+                          </strong>{' '}
+                          <span className="text-ink-subtle">
+                            ({activeStat.win5050Wins}/
+                            {activeStat.win5050Wins + activeStat.win5050Losses})
+                          </span>
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
 
               <button
@@ -1649,29 +1762,43 @@ export default function App() {
                             {row.totalPull}
                           </td>
                           <td className="py-2.5 pl-3 pr-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <CatalogIcon item={row.item} size="sm" />
-                              <div className="min-w-0">
-                                <div
-                                  className={`font-medium truncate ${
-                                    row.item.rank === 5 ? 'text-accent-text' : 'text-ink'
-                                  }`}
-                                >
-                                  {row.item.name}
-                                </div>
-                                <div className="text-xs text-ink-muted flex items-center gap-1.5">
-                                  <span>
-                                    {row.item.kind === 'character' ? 'Персонаж' : 'Оружие'} ·{' '}
-                                    {row.item.rank}★
-                                  </span>
-                                  {row.note && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="truncate text-ink-body">{row.note}</span>
-                                    </>
-                                  )}
+                            <div className="flex items-center justify-between gap-3 md:grid md:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,0.45fr)] md:items-center min-w-0">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <CatalogIcon item={row.item} size="sm" />
+                                <div className="min-w-0">
+                                  <div
+                                    className={`font-medium truncate ${
+                                      row.item.rank === 5 ? 'text-accent-text' : 'text-ink'
+                                    }`}
+                                  >
+                                    {row.item.name}
+                                  </div>
+                                  <ItemMetaLine
+                                    item={row.item}
+                                    extra={
+                                      row.note ? (
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span className="truncate text-ink-body">{row.note}</span>
+                                        </>
+                                      ) : undefined
+                                    }
+                                  />
                                 </div>
                               </div>
+
+                              {row.bannerResult && (() => {
+                                const meta = formatBannerResultMeta(row.bannerResult);
+                                return (
+                                  <div className="md:text-center shrink-0">
+                                    <span
+                                      className={`text-xs sm:text-[13px] font-medium whitespace-nowrap ${meta.className}`}
+                                    >
+                                      {meta.label}
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </td>
                           <td className="py-2.5 px-3 whitespace-nowrap font-mono-nums text-xs text-ink-muted hidden sm:table-cell">
@@ -1745,6 +1872,14 @@ export default function App() {
                           >
                             {cycle.title}
                           </span>
+                          {cycle.fiveStarRow?.bannerResult && (() => {
+                            const meta = formatBannerResultMeta(cycle.fiveStarRow.bannerResult);
+                            return (
+                              <span className={`text-xs font-medium shrink-0 ${meta.className}`}>
+                                · {meta.label}
+                              </span>
+                            );
+                          })()}
                         </div>
                         <span className="font-mono-nums text-xs text-ink-muted shrink-0">
                           {cycle.rows.length} · {cycle.pullsCount}
@@ -1758,27 +1893,41 @@ export default function App() {
                               key={row.id}
                               className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-surface-hover"
                             >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span
-                                  className={`font-mono-nums text-sm font-semibold w-6 text-right shrink-0 ${
-                                    row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
-                                  }`}
-                                >
-                                  {row.pityCount}
-                                </span>
-                                <span className="font-mono-nums text-xs text-ink-subtle w-10 text-right shrink-0">
-                                  {row.totalPull}
-                                </span>
-                                <CatalogIcon item={row.item} size="xs" />
-                                <span
-                                  className={`text-sm truncate ${
-                                    row.item.rank === 5
-                                      ? 'font-semibold text-accent-text'
-                                      : 'text-ink'
-                                  }`}
-                                >
-                                  {row.item.name}
-                                </span>
+                              <div className="flex-1 min-w-0 flex items-center justify-between gap-3 md:grid md:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,0.35fr)] md:items-center">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    className={`font-mono-nums text-sm font-semibold w-6 text-right shrink-0 ${
+                                      row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
+                                    }`}
+                                  >
+                                    {row.pityCount}
+                                  </span>
+                                  <span className="font-mono-nums text-xs text-ink-subtle w-10 text-right shrink-0">
+                                    {row.totalPull}
+                                  </span>
+                                  <CatalogIcon item={row.item} size="xs" />
+                                  <span
+                                    className={`text-sm truncate ${
+                                      row.item.rank === 5
+                                        ? 'font-semibold text-accent-text'
+                                        : 'text-ink'
+                                    }`}
+                                  >
+                                    {row.item.name}
+                                  </span>
+                                </div>
+                                {row.bannerResult && (() => {
+                                  const meta = formatBannerResultMeta(row.bannerResult);
+                                  return (
+                                    <div className="md:text-center shrink-0">
+                                      <span
+                                        className={`text-xs sm:text-[13px] font-medium whitespace-nowrap ${meta.className}`}
+                                      >
+                                        {meta.label}
+                                      </span>
+                                    </div>
+                                  );
+                                })()}
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
                                 <span className="font-mono-nums text-xs text-ink-muted hidden sm:inline">
@@ -1837,10 +1986,18 @@ export default function App() {
             onSaveItemEdit={handleSaveItemEdit}
             onCreateCustomItem={(item) => {
               const newItem: CatalogItem = {
-                ...item,
+                name: item.name,
+                kind: item.kind,
+                rank: item.rank,
                 id: `custom:${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                 isCustom: true,
               };
+              if (item.rank === 5 && item.isStandard) {
+                newItem.isStandard = true;
+              }
+              if (item.customImage) {
+                newItem.customImage = item.customImage;
+              }
               setCustomCatalog((prev) => ({
                 ...prev,
                 customItems: [newItem, ...prev.customItems],
@@ -1959,7 +2116,13 @@ export default function App() {
         }}
         showRecentInAddModal={showRecentInAddModal}
         onToggleShowRecentInAddModal={setShowRecentInAddModal}
+        onOpenChangelog={() => setChangelogOpen(true)}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <ChangelogModal
+        open={changelogOpen}
+        onClose={() => setChangelogOpen(false)}
       />
     </div>
   );

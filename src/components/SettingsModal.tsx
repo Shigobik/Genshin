@@ -1,4 +1,5 @@
-import { X } from 'lucide-react';
+import { History, X } from 'lucide-react';
+import changelogEntries from '../data/changelog.json';
 import type { BannerId } from '../types/wish';
 import { BANNER_META, BANNER_ORDER } from '../utils/wishCalculator';
 import { ToggleSwitch, useBodyScrollLock } from './UiControls';
@@ -9,6 +10,7 @@ interface SettingsModalProps {
   onToggleBannerVisibility: (bannerId: BannerId, visible: boolean) => void;
   showRecentInAddModal: boolean;
   onToggleShowRecentInAddModal: (show: boolean) => void;
+  onOpenChangelog?: () => void;
   onClose: () => void;
 }
 
@@ -18,6 +20,7 @@ export function SettingsModal({
   onToggleBannerVisibility,
   showRecentInAddModal,
   onToggleShowRecentInAddModal,
+  onOpenChangelog,
   onClose,
 }: SettingsModalProps) {
   useBodyScrollLock(open);
@@ -29,7 +32,7 @@ export function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs overflow-y-auto flex items-start sm:items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Настройки"
@@ -37,7 +40,7 @@ export function SettingsModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-xl bg-surface border border-line shadow-2xl overflow-hidden">
+      <div className="w-full max-w-md rounded-xl bg-surface border border-line shadow-2xl overflow-hidden my-auto">
         <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-4">
           <h2 className="text-sm font-semibold text-ink">Настройки</h2>
           <button
@@ -129,10 +132,95 @@ export function SettingsModal({
 
           <div className="pt-2 border-t border-line flex items-center justify-between text-[11px] text-ink-subtle font-mono-nums">
             <span>Архив молитв</span>
-            <span>Версия v{__APP_VERSION__}</span>
+            {onOpenChangelog ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenChangelog();
+                }}
+                className="text-ink-muted hover:text-accent-hover underline underline-offset-2 cursor-pointer transition-colors"
+              >
+                Версия v{__APP_VERSION__}
+              </button>
+            ) : (
+              <span>Версия v{__APP_VERSION__}</span>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* Changelog Modal                                                            */
+/* -------------------------------------------------------------------------- */
+
+interface ChangelogModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
+  useBodyScrollLock(open);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs overflow-y-auto flex items-start sm:items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="История версий"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-lg rounded-xl bg-surface border border-line shadow-2xl overflow-hidden my-auto">
+        <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-accent-hover" />
+            <h2 className="text-sm font-semibold text-ink">История изменений</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 max-h-[70vh] overflow-y-auto divide-y divide-line">
+          {changelogEntries.map((entry, idx) => (
+            <div
+              key={entry.version}
+              className={idx === 0 ? 'pb-4' : 'py-4 last:pb-0'}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span
+                  className={`text-sm font-semibold font-mono-nums ${
+                    idx === 0 ? 'text-accent-hover' : 'text-ink'
+                  }`}
+                >
+                  v{entry.version}
+                </span>
+                <span className="text-xs text-ink-subtle font-mono-nums">
+                  {entry.date}
+                </span>
+              </div>
+              <ul className="mt-2 space-y-1.5 text-xs text-ink-body leading-relaxed list-disc pl-4">
+                {entry.changes.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
