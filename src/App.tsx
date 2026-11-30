@@ -4,6 +4,8 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Cloud,
   CloudCheck,
   Layers,
@@ -74,7 +76,6 @@ import {
   DEFAULT_STANDARD_5STAR_IDS,
   formatConstellationOrRefinement,
   normalizeNameKey,
-  supportsRateUpTracking,
 } from './utils/wishCalculator';
 
 function formatBannerResultMeta(result: BannerDropResult): {
@@ -88,6 +89,16 @@ function formatBannerResultMeta(result: BannerDropResult): {
     return { label: 'Проигрыш', className: 'text-rose-300' };
   }
   return { label: 'Гарант', className: 'text-sky-300' };
+}
+
+function pluralizeRu(count: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(Math.trunc(count));
+  const mod100 = abs % 100;
+  if (mod100 >= 11 && mod100 <= 14) return many;
+  const mod10 = abs % 10;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
 }
 
 const STORAGE_KEY_BANNERS = 'genshin_wishes_banners_v1';
@@ -233,6 +244,7 @@ export default function App() {
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [displayMode, setDisplayMode] = useState<DisplayMode>('flat');
   const [visibleLimit, setVisibleLimit] = useState(80);
+  const [visibleCyclesLimit, setVisibleCyclesLimit] = useState(12);
   const [collapsedCycles, setCollapsedCycles] = useState<Set<string>>(() => new Set());
   const [editingEmptyPulls, setEditingEmptyPulls] = useState(false);
   const [emptyPullsDraft, setEmptyPullsDraft] = useState('0');
@@ -303,6 +315,7 @@ export default function App() {
       setSelectedBanner(visibleBanners[0]);
       setEditingEmptyPulls(false);
       setVisibleLimit(80);
+      setVisibleCyclesLimit(12);
     }
   }, [visibleBanners, selectedBanner]);
 
@@ -834,7 +847,7 @@ export default function App() {
       if (row.item.rank === 5) {
         groups.push({
           id: `cycle_${row.id}`,
-          title: `${row.item.name} (гарант ${row.pityCount})`,
+          title: row.item.name,
           fiveStarRow: row,
           rows: sortMode === 'newest' ? [...currentRows].reverse() : [...currentRows],
           pullsCount: row.pityCount,
@@ -846,7 +859,7 @@ export default function App() {
     if (currentRows.length > 0 || activeStat.emptyPulls > 0) {
       groups.push({
         id: 'cycle_current',
-        title: `Текущий цикл (без 5★: ${activeStat.pity5Now})`,
+        title: 'Текущий цикл',
         fiveStarRow: null,
         rows: sortMode === 'newest' ? [...currentRows].reverse() : [...currentRows],
         pullsCount: activeStat.pity5Now,
@@ -876,6 +889,22 @@ export default function App() {
       const next = new Set(prev);
       if (next.has(cycleId)) next.delete(cycleId);
       else next.add(cycleId);
+      return next;
+    });
+  };
+
+  const areAllCyclesCollapsed =
+    cycleGroups.length > 0 && cycleGroups.every((c) => collapsedCycles.has(c.id));
+
+  const handleToggleAllCycles = () => {
+    if (displayMode !== 'cycles' || cycleGroups.length === 0) return;
+    setCollapsedCycles((prev) => {
+      const next = new Set(prev);
+      if (areAllCyclesCollapsed) {
+        for (const c of cycleGroups) next.delete(c.id);
+      } else {
+        for (const c of cycleGroups) next.add(c.id);
+      }
       return next;
     });
   };
@@ -1130,6 +1159,127 @@ export default function App() {
     });
   };
 
+  const renderTableHeaderRow = (inCycle = false) => {
+    const thBase = inCycle
+      ? 'py-3 text-xs font-medium text-ink-muted'
+      : 'py-3 text-xs font-medium text-ink-muted sticky top-16 z-20 bg-surface-sub shadow-[inset_0_-1px_0_0_var(--color-line)]';
+
+    return (
+      <tr
+        className={`${
+          inCycle ? 'bg-surface-sub/45' : 'bg-surface-sub'
+        } text-xs font-medium text-ink-muted`}
+      >
+        <th className={`${thBase} pl-3 pr-2 w-16 text-right whitespace-nowrap first:rounded-tl-xl`}>
+          Гарант
+        </th>
+        <th className={`${thBase} px-2 w-14 text-right whitespace-nowrap`}>
+          Всего
+        </th>
+        <th className={`${thBase} pl-3 pr-3`}>
+          Персонаж / Оружие
+        </th>
+        <th className={`${thBase} px-3 sm:w-28 whitespace-nowrap hidden sm:table-cell`}>
+          Количество
+        </th>
+        <th className={`${thBase} pl-2 pr-4 w-24 text-right whitespace-nowrap last:rounded-tr-xl`}>
+          Действия
+        </th>
+      </tr>
+    );
+  };
+
+  const renderDropRow = (row: ComputedDropRow) => (
+    <tr
+      key={row.id}
+      className={`transition-colors ${
+        row.item.rank === 5
+          ? 'bg-amber-500/[0.05] hover:bg-amber-500/[0.09]'
+          : 'hover:bg-surface-hover'
+      }`}
+    >
+      <td className="py-2.5 pl-3 pr-2 w-16 text-right whitespace-nowrap font-mono-nums">
+        <span
+          className={`text-sm font-semibold ${
+            row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
+          }`}
+        >
+          {row.pityCount}
+        </span>
+      </td>
+      <td className="py-2.5 px-2 w-14 text-right whitespace-nowrap font-mono-nums text-xs text-ink-muted">
+        {row.totalPull}
+      </td>
+      <td className="py-2.5 pl-3 pr-3">
+        <div className="flex items-center justify-between gap-3 md:grid md:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,0.45fr)] md:items-center min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <CatalogIcon item={row.item} size="sm" />
+            <div className="min-w-0">
+              <div
+                className={`font-medium truncate ${
+                  row.item.rank === 5 ? 'text-accent-text' : 'text-ink'
+                }`}
+              >
+                {row.item.name}
+              </div>
+              <ItemMetaLine
+                item={row.item}
+                extra={
+                  row.note ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate text-ink-body">{row.note}</span>
+                    </>
+                  ) : undefined
+                }
+              />
+            </div>
+          </div>
+
+          {row.bannerResult &&
+            (() => {
+              const meta = formatBannerResultMeta(row.bannerResult);
+              return (
+                <div className="md:text-center shrink-0">
+                  <span
+                    className={`text-xs sm:text-[13px] font-medium whitespace-nowrap ${meta.className}`}
+                  >
+                    {meta.label}
+                  </span>
+                </div>
+              );
+            })()}
+        </div>
+      </td>
+      <td className="py-2.5 px-3 sm:w-28 whitespace-nowrap font-mono-nums text-xs text-ink-muted hidden sm:table-cell">
+        {formatConstellationOrRefinement(row.item.kind, row.occurrenceNumber)}
+      </td>
+      <td className="py-2.5 pl-2 pr-4 w-24 text-right whitespace-nowrap">
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingRow(row);
+              setAddModalOpen(true);
+            }}
+            title="Редактировать"
+            className="p-1.5 rounded-md text-ink-subtle hover:text-ink hover:bg-control cursor-pointer"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDeleteRow(row)}
+            title="Удалить"
+            className="p-1.5 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Top Bar: fixed 3-zone grid so center nav and neighbors never jump */}
@@ -1379,6 +1529,7 @@ export default function App() {
                         setSelectedBanner(id);
                         setEditingEmptyPulls(false);
                         setVisibleLimit(80);
+                        setVisibleCyclesLimit(12);
                       }}
                       className={`relative rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between ${
                         active
@@ -1579,37 +1730,6 @@ export default function App() {
                     </button>
                   </div>
                 )}
-
-                {supportsRateUpTracking(selectedBanner) && (
-                  <div className="flex items-center gap-2 text-xs text-ink-muted font-mono-nums pl-1">
-                    <span
-                      className={
-                        activeStat.nextIsGuaranteed ? 'text-sky-300 font-medium' : 'text-ink-soft'
-                      }
-                    >
-                      {activeStat.nextIsGuaranteed
-                        ? 'Сейчас: Гарант'
-                        : selectedBanner === 'weapon'
-                          ? 'Сейчас: 75/25'
-                          : 'Сейчас: 50/50'}
-                    </span>
-                    {activeStat.win5050Rate !== null && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          Побед:{' '}
-                          <strong className="text-emerald-300 font-semibold">
-                            {activeStat.win5050Rate}%
-                          </strong>{' '}
-                          <span className="text-ink-subtle">
-                            ({activeStat.win5050Wins}/
-                            {activeStat.win5050Wins + activeStat.win5050Losses})
-                          </span>
-                        </span>
-                      </>
-                    )}
-                  </div>
-                )}
               </div>
 
               <button
@@ -1625,8 +1745,10 @@ export default function App() {
               </button>
             </section>
 
-            {/* Toolbar for Banner History */}
-            <section className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
+            {/* History Toolbar + Table / Cycles */}
+            <div className="space-y-3">
+              {/* Toolbar for Banner History */}
+              <section className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
               <SearchInput
                 value={searchQuery}
                 onChange={setSearchQuery}
@@ -1678,18 +1800,63 @@ export default function App() {
                     <List className="w-3.5 h-3.5" />
                     Список
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDisplayMode('cycles')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
-                      displayMode === 'cycles'
-                        ? 'bg-control text-ink'
-                        : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    По циклам 5★
-                  </button>
+                  {displayMode !== 'cycles' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVisibleCyclesLimit(12);
+                        setDisplayMode('cycles');
+                      }}
+                      className="inline-flex items-center rounded-md text-xs font-medium whitespace-nowrap text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1.5">
+                        <Layers className="w-3.5 h-3.5" />
+                        По циклам
+                      </span>
+                      <span aria-hidden="true" className="w-px h-4 shrink-0 bg-line/70" />
+                      <span className="inline-flex items-center justify-center px-2 py-1.5">
+                        {areAllCyclesCollapsed ? (
+                          <ChevronsUpDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronsDownUp className="w-3.5 h-3.5" />
+                        )}
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center rounded-md bg-control">
+                      <button
+                        type="button"
+                        onClick={() => setDisplayMode('cycles')}
+                        className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 rounded-l-md text-xs font-medium whitespace-nowrap text-ink cursor-pointer"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        По циклам
+                      </button>
+                      <span aria-hidden="true" className="w-px h-4 shrink-0 bg-line-strong" />
+                      <button
+                        type="button"
+                        disabled={cycleGroups.length === 0}
+                        onClick={handleToggleAllCycles}
+                        title={
+                          areAllCyclesCollapsed ? 'Развернуть все циклы' : 'Свернуть все циклы'
+                        }
+                        aria-label={
+                          areAllCyclesCollapsed ? 'Развернуть все циклы' : 'Свернуть все циклы'
+                        }
+                        className={`self-stretch inline-flex items-center justify-center px-2 rounded-r-md transition-colors ${
+                          cycleGroups.length > 0
+                            ? 'text-ink-soft hover:text-ink hover:bg-control-hover cursor-pointer'
+                            : 'text-ink-subtle/50 cursor-default'
+                        }`}
+                      >
+                        {areAllCyclesCollapsed ? (
+                          <ChevronsUpDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronsDownUp className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
@@ -1721,120 +1888,13 @@ export default function App() {
                 </div>
               </section>
             ) : displayMode === 'flat' ? (
-              <section className="rounded-xl bg-surface border border-line overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-line bg-surface-sub text-xs font-medium text-ink-muted">
-                        <th className="py-3 pl-3 pr-2 w-12 text-right whitespace-nowrap">
-                          Гарант
-                        </th>
-                        <th className="py-3 px-2 w-14 text-right whitespace-nowrap">
-                          Всего
-                        </th>
-                        <th className="py-3 pl-3 pr-3">Персонаж / Оружие</th>
-                        <th className="py-3 px-3 whitespace-nowrap hidden sm:table-cell">
-                          Количество
-                        </th>
-                        <th className="py-3 pl-2 pr-4 text-right whitespace-nowrap">Действия</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line/70 text-sm">
-                      {filteredRows.slice(0, visibleLimit).map((row) => (
-                        <tr
-                          key={row.id}
-                          className={`transition-colors ${
-                            row.item.rank === 5
-                              ? 'bg-amber-500/[0.05] hover:bg-amber-500/[0.09]'
-                              : 'hover:bg-surface-hover'
-                          }`}
-                        >
-                          <td className="py-2.5 pl-3 pr-2 w-12 text-right whitespace-nowrap font-mono-nums">
-                            <span
-                              className={`text-sm font-semibold ${
-                                row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
-                              }`}
-                            >
-                              {row.pityCount}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-2 w-14 text-right whitespace-nowrap font-mono-nums text-xs text-ink-muted">
-                            {row.totalPull}
-                          </td>
-                          <td className="py-2.5 pl-3 pr-3">
-                            <div className="flex items-center justify-between gap-3 md:grid md:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,0.45fr)] md:items-center min-w-0">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <CatalogIcon item={row.item} size="sm" />
-                                <div className="min-w-0">
-                                  <div
-                                    className={`font-medium truncate ${
-                                      row.item.rank === 5 ? 'text-accent-text' : 'text-ink'
-                                    }`}
-                                  >
-                                    {row.item.name}
-                                  </div>
-                                  <ItemMetaLine
-                                    item={row.item}
-                                    extra={
-                                      row.note ? (
-                                        <>
-                                          <span aria-hidden="true">·</span>
-                                          <span className="truncate text-ink-body">{row.note}</span>
-                                        </>
-                                      ) : undefined
-                                    }
-                                  />
-                                </div>
-                              </div>
-
-                              {row.bannerResult && (() => {
-                                const meta = formatBannerResultMeta(row.bannerResult);
-                                return (
-                                  <div className="md:text-center shrink-0">
-                                    <span
-                                      className={`text-xs sm:text-[13px] font-medium whitespace-nowrap ${meta.className}`}
-                                    >
-                                      {meta.label}
-                                    </span>
-                                  </div>
-                                );
-                              })()}
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap font-mono-nums text-xs text-ink-muted hidden sm:table-cell">
-                            {formatConstellationOrRefinement(
-                              row.item.kind,
-                              row.occurrenceNumber
-                            )}
-                          </td>
-                          <td className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingRow(row);
-                                  setAddModalOpen(true);
-                                }}
-                                title="Редактировать"
-                                className="p-1.5 rounded-md text-ink-subtle hover:text-ink hover:bg-control cursor-pointer"
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteRow(row)}
-                                title="Удалить"
-                                className="p-1.5 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+              <section className="rounded-xl bg-surface border border-line">
+                <table className="w-full table-fixed text-left border-collapse">
+                  <thead className="sticky top-16 z-20">{renderTableHeaderRow(false)}</thead>
+                  <tbody className="divide-y divide-line/70 text-sm">
+                    {filteredRows.slice(0, visibleLimit).map(renderDropRow)}
+                  </tbody>
+                </table>
 
                 <ShowMoreButton
                   remainingCount={filteredRows.length - visibleLimit}
@@ -1844,7 +1904,7 @@ export default function App() {
               </section>
             ) : (
               <div className="space-y-3">
-                {cycleGroups.map((cycle) => {
+                {cycleGroups.slice(0, visibleCyclesLimit).map((cycle) => {
                   const collapsed = collapsedCycles.has(cycle.id);
                   return (
                     <section
@@ -1854,7 +1914,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => toggleCycleCollapse(cycle.id)}
-                        className="w-full px-4 py-3 bg-surface-sub flex items-center justify-between gap-3 text-left hover:bg-surface-hover cursor-pointer"
+                        className="w-full px-4 py-3 bg-surface-sub flex items-center justify-between gap-3 text-left hover:bg-surface-hover transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           {collapsed ? (
@@ -1865,97 +1925,84 @@ export default function App() {
                           {cycle.fiveStarRow && (
                             <CatalogIcon item={cycle.fiveStarRow.item} size="xs" />
                           )}
-                          <span
-                            className={`text-sm font-semibold truncate ${
-                              cycle.fiveStarRow ? 'text-accent-text' : 'text-ink'
-                            }`}
-                          >
-                            {cycle.title}
+                          <span className="min-w-0 truncate text-sm leading-5">
+                            <span
+                              className={`font-semibold ${
+                                cycle.fiveStarRow ? 'text-accent-text' : 'text-ink'
+                              }`}
+                            >
+                              {cycle.title}
+                            </span>
+                            {collapsed &&
+                              cycle.fiveStarRow?.bannerResult &&
+                              (() => {
+                                const meta = formatBannerResultMeta(
+                                  cycle.fiveStarRow.bannerResult
+                                );
+                                return (
+                                  <>
+                                    <span className="text-ink-subtle mx-1.5" aria-hidden="true">
+                                      ·
+                                    </span>
+                                    <span className={`text-[13px] font-medium ${meta.className}`}>
+                                      {meta.label}
+                                    </span>
+                                  </>
+                                );
+                              })()}
                           </span>
-                          {cycle.fiveStarRow?.bannerResult && (() => {
-                            const meta = formatBannerResultMeta(cycle.fiveStarRow.bannerResult);
-                            return (
-                              <span className={`text-xs font-medium shrink-0 ${meta.className}`}>
-                                · {meta.label}
-                              </span>
-                            );
-                          })()}
                         </div>
-                        <span className="font-mono-nums text-xs text-ink-muted shrink-0">
-                          {cycle.rows.length} · {cycle.pullsCount}
+                        <span className="text-xs leading-5 font-medium shrink-0 flex items-center gap-1.5 whitespace-nowrap">
+                          <span className="text-ink-body">
+                            <span className="font-mono-nums font-semibold text-ink">
+                              {cycle.rows.length}
+                            </span>{' '}
+                            {pluralizeRu(cycle.rows.length, 'дроп', 'дропа', 'дропов')}
+                          </span>
+                          <span className="text-ink-subtle" aria-hidden="true">
+                            ·
+                          </span>
+                          <span
+                            className={
+                              cycle.fiveStarRow ? 'text-accent-text/90' : 'text-ink-soft'
+                            }
+                          >
+                            <span
+                              className={`font-mono-nums font-semibold ${
+                                cycle.fiveStarRow ? 'text-accent-hover' : 'text-ink'
+                              }`}
+                            >
+                              {cycle.pullsCount}
+                            </span>{' '}
+                            {pluralizeRu(cycle.pullsCount, 'крутка', 'крутки', 'круток')}
+                          </span>
                         </span>
                       </button>
 
                       {!collapsed && cycle.rows.length > 0 && (
-                        <div className="divide-y divide-line/70">
-                          {cycle.rows.map((row) => (
-                            <div
-                              key={row.id}
-                              className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-surface-hover"
-                            >
-                              <div className="flex-1 min-w-0 flex items-center justify-between gap-3 md:grid md:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,0.35fr)] md:items-center">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <span
-                                    className={`font-mono-nums text-sm font-semibold w-6 text-right shrink-0 ${
-                                      row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
-                                    }`}
-                                  >
-                                    {row.pityCount}
-                                  </span>
-                                  <span className="font-mono-nums text-xs text-ink-subtle w-10 text-right shrink-0">
-                                    {row.totalPull}
-                                  </span>
-                                  <CatalogIcon item={row.item} size="xs" />
-                                  <span
-                                    className={`text-sm truncate ${
-                                      row.item.rank === 5
-                                        ? 'font-semibold text-accent-text'
-                                        : 'text-ink'
-                                    }`}
-                                  >
-                                    {row.item.name}
-                                  </span>
-                                </div>
-                                {row.bannerResult && (() => {
-                                  const meta = formatBannerResultMeta(row.bannerResult);
-                                  return (
-                                    <div className="md:text-center shrink-0">
-                                      <span
-                                        className={`text-xs sm:text-[13px] font-medium whitespace-nowrap ${meta.className}`}
-                                      >
-                                        {meta.label}
-                                      </span>
-                                    </div>
-                                  );
-                                })()}
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span className="font-mono-nums text-xs text-ink-muted hidden sm:inline">
-                                  {formatConstellationOrRefinement(
-                                    row.item.kind,
-                                    row.occurrenceNumber
-                                  )}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingRow(row);
-                                    setAddModalOpen(true);
-                                  }}
-                                  className="p-1.5 rounded text-ink-subtle hover:text-ink cursor-pointer"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                        <div className="overflow-x-auto border-t border-line">
+                          <table className="w-full table-fixed text-left border-collapse">
+                            <thead className="border-b border-line">
+                              {renderTableHeaderRow(true)}
+                            </thead>
+                            <tbody className="divide-y divide-line/70 text-sm">
+                              {cycle.rows.map(renderDropRow)}
+                            </tbody>
+                          </table>
                         </div>
                       )}
                     </section>
                   );
                 })}
+
+                <ShowMoreButton
+                  remainingCount={cycleGroups.length - visibleCyclesLimit}
+                  onShowMore={() => setVisibleCyclesLimit((v) => v + 15)}
+                  variant="standalone"
+                />
               </div>
             )}
+            </div>
           </>
         )}
 

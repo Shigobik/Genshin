@@ -307,7 +307,7 @@ export function ShowMoreButton({
 
   if (variant === 'table-footer') {
     return (
-      <div className="p-3 border-t border-line bg-surface-sub text-center">
+      <div className="p-3 border-t border-line bg-surface-sub text-center rounded-b-xl">
         {button}
       </div>
     );

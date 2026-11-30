@@ -163,7 +163,16 @@ export function AddDropModal({
 
   const recentBannerDrops = useMemo(() => {
     if (!activeStat?.rows || activeStat.rows.length === 0) return [];
-    return activeStat.rows.slice(-5).reverse();
+    const uniqueRows: ComputedDropRow[] = [];
+    const seenItemIds = new Set<string>();
+    for (let i = activeStat.rows.length - 1; i >= 0; i--) {
+      const row = activeStat.rows[i];
+      if (seenItemIds.has(row.item.id)) continue;
+      seenItemIds.add(row.item.id);
+      uniqueRows.push(row);
+      if (uniqueRows.length >= 5) break;
+    }
+    return uniqueRows;
   }, [activeStat]);
 
   const clearTopInputs = () => {
