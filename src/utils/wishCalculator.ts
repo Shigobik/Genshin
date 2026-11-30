@@ -194,7 +194,8 @@ export function resolveFallbackItem(itemId: string): CatalogItem {
 export function computeBannerStats(
   bannerId: BannerId,
   state: BannerState,
-  catalogMap: Map<string, CatalogItem>
+  catalogMap: Map<string, CatalogItem>,
+  globalItemCounts?: Map<string, number>
 ): ComputedBannerStats {
   let runningTotal = 0;
   let last4Total = 0;
@@ -245,8 +246,8 @@ export function computeBannerStats(
     }
 
     const prevOcc = occurrenceCounters.get(item.id) ?? 0;
-    const occurrenceNumber = prevOcc + 1;
-    occurrenceCounters.set(item.id, occurrenceNumber);
+    const occurrenceNumber = globalItemCounts?.get(item.id) ?? (prevOcc + 1);
+    occurrenceCounters.set(item.id, prevOcc + 1);
 
     return {
       id: drop.id,

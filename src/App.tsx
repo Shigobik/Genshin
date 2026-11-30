@@ -672,28 +672,32 @@ export default function App() {
     [officialCatalog, customCatalog]
   );
 
-  const bannerStats = useMemo<Record<BannerId, ComputedBannerStats>>(() => {
-    return {
-      character: computeBannerStats('character', banners.character, catalogMap),
-      weapon: computeBannerStats('weapon', banners.weapon, catalogMap),
-      standard: computeBannerStats('standard', banners.standard, catalogMap),
-      chronicled: computeBannerStats('chronicled', banners.chronicled, catalogMap),
-      beginner: computeBannerStats('beginner', banners.beginner, catalogMap),
-    };
-  }, [banners, catalogMap]);
-
-  const frequentItems = useMemo(() => {
+  const accountItemCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const id of BANNER_ORDER) {
       for (const drop of banners[id].drops) {
         counts.set(drop.itemId, (counts.get(drop.itemId) ?? 0) + 1);
       }
     }
-    return [...counts.entries()]
+    return counts;
+  }, [banners]);
+
+  const bannerStats = useMemo<Record<BannerId, ComputedBannerStats>>(() => {
+    return {
+      character: computeBannerStats('character', banners.character, catalogMap, accountItemCounts),
+      weapon: computeBannerStats('weapon', banners.weapon, catalogMap, accountItemCounts),
+      standard: computeBannerStats('standard', banners.standard, catalogMap, accountItemCounts),
+      chronicled: computeBannerStats('chronicled', banners.chronicled, catalogMap, accountItemCounts),
+      beginner: computeBannerStats('beginner', banners.beginner, catalogMap, accountItemCounts),
+    };
+  }, [banners, catalogMap, accountItemCounts]);
+
+  const frequentItems = useMemo(() => {
+    return [...accountItemCounts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([itemId]) => catalogMap.get(itemId))
       .filter((item): item is CatalogItem => Boolean(item));
-  }, [banners, catalogMap]);
+  }, [accountItemCounts, catalogMap]);
 
   const activeStat = bannerStats[selectedBanner];
   const activeMeta = BANNER_META[selectedBanner];
