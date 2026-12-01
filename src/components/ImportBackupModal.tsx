@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   FileSpreadsheet,
+  History,
   Loader2,
   Upload,
   X,
@@ -41,6 +42,25 @@ import {
   Tooltip,
   useBodyScrollLock,
 } from './UiControls';
+
+const LAST_EXPORT_STORAGE_KEY = 'wish_tracker_last_export_v1';
+
+interface LastExportRecord {
+  format: 'JSON' | 'CSV';
+  fileName: string;
+  description: string;
+  formattedDate: string;
+}
+
+function loadLastExport(): LastExportRecord | null {
+  try {
+    const raw = localStorage.getItem(LAST_EXPORT_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
 
 interface ImportBackupModalProps {
   open: boolean;
@@ -92,6 +112,9 @@ export function ImportBackupModal({
   const [backupError, setBackupError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [previewScrollbarWidth, setPreviewScrollbarWidth] = useState(0);
+  const [lastExport, setLastExport] = useState<LastExportRecord | null>(() =>
+    loadLastExport()
+  );
   const wasOpenRef = useRef(false);
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -233,6 +256,28 @@ export function ImportBackupModal({
   }, [previewRows.length, open, tab]);
 
   const accountSummary = useMemo(() => computeAllStatistics(bannerStats), [bannerStats]);
+
+  const recordExport = (
+    record: Omit<LastExportRecord, 'formattedDate'>
+  ) => {
+    const now = new Date();
+    const entry: LastExportRecord = {
+      ...record,
+      formattedDate: now.toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+    setLastExport(entry);
+    try {
+      localStorage.setItem(LAST_EXPORT_STORAGE_KEY, JSON.stringify(entry));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   if (!open) return null;
 
@@ -535,6 +580,7 @@ export function ImportBackupModal({
   };
 
   const handleDownloadJson = () => {
+    const fileName = `genshin-wishes-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const payload: WishTrackerBackup = {
       version: 1,
       exportedAt: new Date().toISOString(),
@@ -547,13 +593,20 @@ export function ImportBackupModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `genshin-wishes-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = fileName;
     a.click();
     URL.revokeObjectURL(url);
+
+    recordExport({
+      format: 'JSON',
+      fileName,
+      description: `Все 5 баннеров (круток: ${accountSummary.totalPulls})`,
+    });
   };
 
   const handleDownloadCsv = (bannerId: BannerId) => {
     const stat = bannerStats[bannerId];
+    const fileName = `wishes-${bannerId}-${new Date().toISOString().slice(0, 10)}.csv`;
     const header = 'Гарант;Всего_круток;Название;Тип;Редкость\n';
     const lines = stat.rows
       .map(
@@ -569,9 +622,15 @@ export function ImportBackupModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `wishes-${bannerId}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = fileName;
     a.click();
     URL.revokeObjectURL(url);
+
+    recordExport({
+      format: 'CSV',
+      fileName,
+      description: `${BANNER_META[bannerId].shortTitle} (круток: ${stat.totalPulls})`,
+    });
   };
 
   const handleUploadJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1382,7 +1441,7 @@ export function ImportBackupModal({
               </div>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 flex flex-col justify-between gap-4">
+            <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
               {/* JSON Backup & Restore */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5">
@@ -1454,6 +1513,29 @@ export function ImportBackupModal({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Last Export Card */}
+              <div className="rounded-xl bg-canvas border border-line p-4 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+                  <History className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Последний экспорт</span>
+                </div>
+
+                {lastExport ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 text-sm font-mono-nums text-ink-muted">
+                    <span className="truncate">
+                      {lastExport.fileName}
+                    </span>
+                    <span className="whitespace-nowrap shrink-0 self-end sm:self-auto">
+                      {lastExport.formattedDate}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="text-xs text-ink-subtle">
+                    Экспорт ещё не выполнялся
+                  </div>
+                )}
               </div>
 
               {/* Account Summary */}
