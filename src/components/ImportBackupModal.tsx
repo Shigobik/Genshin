@@ -1516,26 +1516,28 @@ export function ImportBackupModal({
               </div>
 
               {/* Last Export Card */}
-              <div className="rounded-xl bg-canvas border border-line p-4 space-y-2">
+              <div className="w-full rounded-xl bg-canvas border border-line p-4 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-ink">
                   <History className="w-3.5 h-3.5 text-sky-400" />
                   <span>Последний экспорт</span>
                 </div>
 
-                {lastExport ? (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 text-sm font-mono-nums text-ink-muted">
-                    <span className="truncate">
-                      {lastExport.fileName}
+                <div className="min-h-[20px] flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 text-sm font-mono-nums">
+                  {lastExport ? (
+                    <>
+                      <span className="truncate text-ink-muted">
+                        {lastExport.fileName}
+                      </span>
+                      <span className="whitespace-nowrap shrink-0 self-end sm:self-auto text-ink-muted">
+                        {lastExport.formattedDate}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-ink-subtle">
+                      Экспорт ещё не выполнялся
                     </span>
-                    <span className="whitespace-nowrap shrink-0 self-end sm:self-auto">
-                      {lastExport.formattedDate}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="text-xs text-ink-subtle">
-                    Экспорт ещё не выполнялся
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               {/* Account Summary */}

@@ -77,6 +77,7 @@ import {
   DEFAULT_STANDARD_5STAR_IDS,
   formatConstellationOrRefinement,
   normalizeNameKey,
+  supportsRateUpTracking,
 } from './utils/wishCalculator';
 
 function formatBannerResultMeta(result: BannerDropResult): {
@@ -1580,18 +1581,25 @@ export default function App() {
                             </span>
                             <span className="text-[11px] text-ink-subtle">/{meta.hardPity4}</span>
                           </div>
-                          <div>
-                            <span className="text-[11px] text-ink-muted mr-1">5★</span>
-                            <span
-                              className={`text-base font-semibold ${
-                                has5 && stat.pity5Now >= meta.softPity5
-                                  ? 'text-orange-400'
-                                  : 'text-accent-hover'
-                              }`}
-                            >
-                              {stat.pity5Now}
-                            </span>
-                            <span className="text-[11px] text-ink-subtle">/{meta.hardPity5}</span>
+                          <div className="flex items-center gap-1.5">
+                            {supportsRateUpTracking(id) && stat.nextIsGuaranteed && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-accent-hover border border-accent/30 leading-none">
+                                Гарант
+                              </span>
+                            )}
+                            <div>
+                              <span className="text-[11px] text-ink-muted mr-1">5★</span>
+                              <span
+                                className={`text-base font-semibold ${
+                                  has5 && stat.pity5Now >= meta.softPity5
+                                    ? 'text-orange-400'
+                                    : 'text-accent-hover'
+                                }`}
+                              >
+                                {stat.pity5Now}
+                              </span>
+                              <span className="text-[11px] text-ink-subtle">/{meta.hardPity5}</span>
+                            </div>
                           </div>
                         </div>
 
