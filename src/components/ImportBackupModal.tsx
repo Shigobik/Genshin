@@ -1,5 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ClipboardPaste,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  Loader2,
+  Upload,
+  X,
+} from 'lucide-react';
 import type {
   BannerId,
   BannersStore,
@@ -16,11 +26,19 @@ import {
   parseSheetText,
 } from '../utils/wishCalculator';
 import {
+  GACHA_BANNER_CONFIG,
+  POWERSHELL_COMMAND,
+  ProcessedBannerImportResult,
+  fetchBannerPullsFromApi,
+  processGameBannerDrops,
+} from '../utils/gameGachaImporter';
+import {
   CatalogIcon,
   ItemMetaLine,
   NavTabs,
   NumberInput,
   SelectField,
+  Tooltip,
   useBodyScrollLock,
 } from './UiControls';
 
@@ -38,6 +56,11 @@ interface ImportBackupModalProps {
     emptyPulls: number;
     newCustomItems: CatalogItem[];
   }) => void;
+  onBatchImportBanners?: (payload: {
+    banners: BannersStore;
+    newCustomItems: CatalogItem[];
+    summaryText: string;
+  }) => void;
   onRestoreBackup: (backup: WishTrackerBackup) => void;
   onLoadDemo: () => void;
   onClearAll: () => void;
@@ -52,12 +75,13 @@ export function ImportBackupModal({
   bannerStats,
   customCatalog,
   onImportBannerDrops,
+  onBatchImportBanners,
   onRestoreBackup,
   onLoadDemo,
   onClearAll,
   onClose,
 }: ImportBackupModalProps) {
-  const [tab, setTab] = useState<'sheets' | 'backup'>('sheets');
+  const [tab, setTab] = useState<'game' | 'sheets' | 'backup'>('game');
   const [targetBanner, setTargetBanner] = useState<BannerId>(activeBannerId);
   const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
   const [rawText, setRawText] = useState('');
@@ -71,6 +95,29 @@ export function ImportBackupModal({
   const wasOpenRef = useRef(false);
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Direct game import state
+  const [gameAuthUrl, setGameAuthUrl] = useState('');
+  const [gameImportMode, setGameImportMode] = useState<'append' | 'replace'>('append');
+  const [isGameLoading, setIsGameLoading] = useState(false);
+  const [bannerProgressMap, setBannerProgressMap] = useState<Record<
+    BannerId,
+    {
+      status: 'pending' | 'loading' | 'done';
+      page: number;
+      fetchedPulls: number;
+      result?: ProcessedBannerImportResult;
+    }
+  > | null>(null);
+  const [gameError, setGameError] = useState<string | null>(null);
+  const [copiedCommand, setCopiedCommand] = useState(false);
+  const [gameImportResults, setGameImportResults] = useState<{
+    results: Record<BannerId, ProcessedBannerImportResult>;
+    allNewCustoms: CatalogItem[];
+    totalNewDrops: number;
+    totalLoadedPulls: number;
+  } | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   useBodyScrollLock(open);
 
   useEffect(() => {
@@ -81,8 +128,18 @@ export function ImportBackupModal({
       setEmptyPullsEdited(false);
       setStatusMessage(null);
       setBackupError(null);
+      setGameError(null);
     }
   }, [open, activeBannerId]);
+
+  useEffect(() => {
+    if (!open && abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setIsGameLoading(false);
+      setBannerProgressMap(null);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open || emptyPullsEdited) return;
@@ -178,6 +235,250 @@ export function ImportBackupModal({
   const accountSummary = useMemo(() => computeAllStatistics(bannerStats), [bannerStats]);
 
   if (!open) return null;
+
+  const handleCopyPowerShellCommand = async () => {
+    try {
+      await navigator.clipboard.writeText(POWERSHELL_COMMAND);
+      setCopiedCommand(true);
+      setTimeout(() => setCopiedCommand(false), 2500);
+    } catch {
+      const textArea = document.createElement('textarea');
+      textArea.value = POWERSHELL_COMMAND;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textArea);
+      setCopiedCommand(true);
+      setTimeout(() => setCopiedCommand(false), 2500);
+    }
+  };
+
+  const handlePasteAuthUrl = async () => {
+    if (isGameLoading) return;
+    try {
+      if (!navigator.clipboard?.readText) {
+        setGameError(
+          'Браузер не разрешает чтение буфера по кнопке. Вставьте ссылку вручную (Ctrl+V).'
+        );
+        return;
+      }
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        setGameError('Буфер обмена пуст. Сначала выполните команду из шага 1.');
+        return;
+      }
+      setGameAuthUrl(text);
+      setGameError(null);
+    } catch {
+      setGameError('Нет доступа к буферу обмена. Вставьте ссылку в поле вручную (Ctrl+V).');
+    }
+  };
+
+  const handleFetchGamePulls = async () => {
+    const cleanUrl = gameAuthUrl.trim();
+    if (!cleanUrl) return;
+
+    if (!cleanUrl.includes('authkey=') || !cleanUrl.startsWith('http')) {
+      setGameError(
+        'Неверный формат ссылки. Ссылка должна начинаться с https:// и содержать параметр authkey.'
+      );
+      return;
+    }
+
+    setGameError(null);
+    setGameImportResults(null);
+    setIsGameLoading(true);
+    setBannerProgressMap({
+      character: { status: 'pending', page: 0, fetchedPulls: 0 },
+      weapon: { status: 'pending', page: 0, fetchedPulls: 0 },
+      standard: { status: 'pending', page: 0, fetchedPulls: 0 },
+      chronicled: { status: 'pending', page: 0, fetchedPulls: 0 },
+      beginner: { status: 'pending', page: 0, fetchedPulls: 0 },
+    });
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const results: Record<BannerId, ProcessedBannerImportResult> = {} as Record<
+        BannerId,
+        ProcessedBannerImportResult
+      >;
+      const allNewCustoms: CatalogItem[] = [];
+      const seenCustomIds = new Set<string>();
+      let totalNewDrops = 0;
+      let totalLoadedPulls = 0;
+
+      for (const bId of BANNER_ORDER) {
+        if (controller.signal.aborted) break;
+
+        const conf = GACHA_BANNER_CONFIG[bId];
+        if (!conf) continue;
+
+        setBannerProgressMap((prev) =>
+          prev ? { ...prev, [bId]: { status: 'loading', page: 1, fetchedPulls: 0 } } : prev
+        );
+
+        try {
+          const existing = banners[bId] || { drops: [], emptyPulls: 0 };
+          const lastDrop = existing.drops[existing.drops.length - 1];
+          const candidatePullId =
+            gameImportMode === 'append' && lastDrop?.id.startsWith('game_')
+              ? lastDrop.id.slice('game_'.length)
+              : '';
+          const stopAtPullId = /^\d+$/.test(candidatePullId) ? candidatePullId : undefined;
+
+          const { pulls: rawPulls, stoppedEarly } = await fetchBannerPullsFromApi(
+            cleanUrl,
+            conf.gachaType,
+            (progress) => {
+              setBannerProgressMap((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      [bId]: {
+                        status: 'loading',
+                        page: progress.page,
+                        fetchedPulls: progress.totalFetched,
+                      },
+                    }
+                  : prev
+              );
+            },
+            controller.signal,
+            stopAtPullId
+          );
+
+          const processed = processGameBannerDrops(
+            bId,
+            rawPulls,
+            catalogById,
+            existing.drops,
+            existing.emptyPulls,
+            gameImportMode,
+            stoppedEarly
+          );
+
+          results[bId] = processed;
+          totalNewDrops += processed.newDrops.length;
+          totalLoadedPulls += processed.totalPullsCount;
+          for (const custom of processed.newCustomItems) {
+            if (!seenCustomIds.has(custom.id)) {
+              seenCustomIds.add(custom.id);
+              allNewCustoms.push(custom);
+            }
+          }
+
+          setBannerProgressMap((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  [bId]: {
+                    status: 'done',
+                    page: Math.max(1, Math.ceil(rawPulls.length / 20)),
+                    fetchedPulls: rawPulls.length,
+                    result: processed,
+                  },
+                }
+              : prev
+          );
+        } catch (fetchErr: unknown) {
+          if (controller.signal.aborted) throw fetchErr;
+          const msg = fetchErr instanceof Error ? fetchErr.message : '';
+          if (msg.includes('authkey') || msg.includes('24 часа') || msg.includes('частые запросы')) {
+            throw fetchErr;
+          }
+          const existing = banners[bId] || { drops: [], emptyPulls: 0 };
+          const emptyResult: ProcessedBannerImportResult = {
+            bannerId: bId,
+            totalPullsCount: 0,
+            parsedDropsCount: 0,
+            newDrops: [],
+            finalDrops: existing.drops,
+            finalEmptyPulls: existing.emptyPulls,
+            newCustomItems: [],
+            matchedExisting: false,
+          };
+          results[bId] = emptyResult;
+          setBannerProgressMap((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  [bId]: { status: 'done', page: 0, fetchedPulls: 0, result: emptyResult },
+                }
+              : prev
+          );
+        }
+      }
+
+      if (!controller.signal.aborted) {
+        setGameImportResults({
+          results,
+          allNewCustoms,
+          totalNewDrops,
+          totalLoadedPulls,
+        });
+      }
+    } catch (err: unknown) {
+      if (!controller.signal.aborted) {
+        setGameError(err instanceof Error ? err.message : 'Произошла ошибка при загрузке данных.');
+      }
+    } finally {
+      setIsGameLoading(false);
+      setBannerProgressMap(null);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const handleCancelFetch = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsGameLoading(false);
+    setBannerProgressMap(null);
+  };
+
+  const handleApplyGameImport = () => {
+    if (!gameImportResults) return;
+
+    const nextBanners: BannersStore = { ...banners };
+    for (const [bId, res] of Object.entries(gameImportResults.results) as [
+      BannerId,
+      ProcessedBannerImportResult,
+    ][]) {
+      nextBanners[bId] = {
+        drops: res.finalDrops,
+        emptyPulls: res.finalEmptyPulls,
+      };
+    }
+
+    if (onBatchImportBanners) {
+      onBatchImportBanners({
+        banners: nextBanners,
+        newCustomItems: gameImportResults.allNewCustoms,
+        summaryText: `Импортировано из игры: ${gameImportResults.totalNewDrops} наград`,
+      });
+    } else {
+      for (const [bId, res] of Object.entries(gameImportResults.results) as [
+        BannerId,
+        ProcessedBannerImportResult,
+      ][]) {
+        onImportBannerDrops({
+          bannerId: bId,
+          mode: 'replace',
+          drops: res.finalDrops,
+          emptyPulls: res.finalEmptyPulls,
+          newCustomItems: bId === 'character' ? gameImportResults.allNewCustoms : [],
+        });
+      }
+    }
+
+    setStatusMessage(
+      `Успешно импортировано: ${gameImportResults.totalNewDrops} новых наград во все баннеры.`
+    );
+    setGameImportResults(null);
+  };
 
   const handleApplySheetImport = () => {
     if (parsedRows.length === 0) return;
@@ -316,7 +617,7 @@ export function ImportBackupModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-4xl md:h-[660px] max-h-[90vh] rounded-xl bg-surface border border-line shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-4xl md:h-[680px] max-h-[90vh] rounded-xl bg-surface border border-line shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-5 h-14 border-b border-line flex items-center justify-between gap-4 shrink-0">
           <NavTabs
@@ -327,6 +628,7 @@ export function ImportBackupModal({
               setStatusMessage(null);
             }}
             items={[
+              { key: 'game', label: 'Прямой импорт из игры' },
               { key: 'sheets', label: 'Перенос из Google Таблицы' },
               { key: 'backup', label: 'Резервная копия и демо' },
             ]}
@@ -351,7 +653,389 @@ export function ImportBackupModal({
             </div>
           )}
 
-          {tab === 'sheets' ? (
+          {tab === 'game' ? (
+            <div className="flex-1 min-h-0 flex flex-col gap-3.5">
+              {/* Step 1: PowerShell Command */}
+              <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5 shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <h3 className="text-sm font-semibold text-ink">
+                    Шаг 1. Скопируйте команду PowerShell
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleCopyPowerShellCommand}
+                    className="inline-flex items-center justify-center gap-1.5 w-full sm:w-[172px] h-10 px-3 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {copiedCommand ? (
+                      <>
+                        <Check className="w-4 h-4 shrink-0" />
+                        Скопировано
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4 shrink-0" />
+                        Копировать команду
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="text-xs text-ink-muted leading-relaxed">
+                  Откройте «Историю молитв» в игре, затем запустите терминал Windows (Win + X → Терминал или PowerShell), вставьте команду и нажмите Enter. После успешного копирования ссылки терминал закроется сам.
+                </p>
+              </div>
+
+              {/* Step 2: Action Button Header + URL Input with Clear + Paste + Mode Toggle */}
+              <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5 shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <h3 className="text-sm font-semibold text-ink">
+                    Шаг 2. Вставьте ссылку из буфера обмена
+                  </h3>
+
+                  <button
+                    type="button"
+                    disabled={!gameAuthUrl.trim() || isGameLoading}
+                    onClick={handleFetchGamePulls}
+                    className="inline-flex items-center justify-center gap-1.5 w-full sm:w-[172px] h-10 px-3 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {isGameLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        Загрузить историю
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4 shrink-0" />
+                        Загрузить историю
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div className="h-10 flex-1 min-w-0 rounded-lg border border-line bg-surface pl-3 pr-1.5 flex items-center gap-1 focus-within:border-accent/70 transition-colors">
+                    <input
+                      type="text"
+                      value={gameAuthUrl}
+                      disabled={isGameLoading}
+                      onChange={(e) => {
+                        setGameAuthUrl(e.target.value);
+                        setGameError(null);
+                      }}
+                      placeholder="https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog?authkey=..."
+                      className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-ink-subtle focus:outline-none disabled:opacity-60"
+                    />
+                    {gameAuthUrl.length > 0 && !isGameLoading && (
+                      <Tooltip content="Очистить поле" className="inline-flex shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGameAuthUrl('');
+                            setGameError(null);
+                          }}
+                          aria-label="Очистить поле"
+                          className="w-7 h-7 rounded-md flex items-center justify-center text-ink-muted hover:text-ink hover:bg-control transition-colors shrink-0 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </Tooltip>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isGameLoading}
+                    onClick={handlePasteAuthUrl}
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-lg bg-control border border-line text-ink-soft text-xs font-medium hover:bg-control-hover hover:text-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <ClipboardPaste className="w-4 h-4" />
+                    Вставить
+                  </button>
+
+                  <div
+                    className="inline-flex items-center gap-1 p-1 h-10 rounded-lg bg-surface border border-line shrink-0"
+                    role="group"
+                    aria-label="Режим импорта из игры"
+                  >
+                    {(
+                      [
+                        { key: 'append', label: 'Только новые' },
+                        { key: 'replace', label: 'Полная замена' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        disabled={isGameLoading}
+                        onClick={() => setGameImportMode(opt.key)}
+                        className={`h-full px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          gameImportMode === opt.key
+                            ? 'bg-control text-ink'
+                            : 'text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {gameError && (
+                  <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-200 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                    <span>{gameError}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Workspace: Single Overall Progress Bar (0 -> 100%) + Live Streaming 5-Row List */}
+              <div className="flex-1 min-h-[250px] rounded-xl bg-canvas border border-line flex flex-col overflow-hidden">
+                {(isGameLoading && bannerProgressMap) || gameImportResults ? (
+                  (() => {
+                    const isDone = !isGameLoading && Boolean(gameImportResults);
+                    const doneCount = isDone
+                      ? BANNER_ORDER.length
+                      : BANNER_ORDER.filter((id) => bannerProgressMap?.[id]?.status === 'done')
+                          .length;
+
+                    const overallPct = isDone
+                      ? 100
+                      : Math.min(
+                          99,
+                          Math.round(
+                            BANNER_ORDER.reduce((acc, id) => {
+                              const entry = bannerProgressMap?.[id];
+                              if (!entry) return acc;
+                              if (entry.status === 'done') return acc + 20;
+                              if (entry.status === 'loading') {
+                                return acc + Math.min(18, 2 + entry.page * 2.5);
+                              }
+                              return acc;
+                            }, 0)
+                          )
+                        );
+
+                    const livePullsTotal = isDone
+                      ? gameImportResults!.totalLoadedPulls
+                      : BANNER_ORDER.reduce(
+                          (acc, id) => acc + (bannerProgressMap?.[id]?.fetchedPulls ?? 0),
+                          0
+                        );
+
+                    const liveNewDropsTotal = isDone
+                      ? gameImportResults!.totalNewDrops
+                      : BANNER_ORDER.reduce(
+                          (acc, id) =>
+                            acc + (bannerProgressMap?.[id]?.result?.newDrops.length ?? 0),
+                          0
+                        );
+
+                    return (
+                      <>
+                        {/* Single Overall Progress Header */}
+                        <div className="px-4 py-3 border-b border-line bg-surface-sub space-y-2 shrink-0">
+                          <div className="flex items-center justify-between gap-3 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {isDone ? (
+                                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                              ) : (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-accent-hover shrink-0" />
+                              )}
+                              <span className="font-medium text-ink truncate">
+                                {isDone
+                                  ? `Готово · Новых наград (4★ и 5★): ${liveNewDropsTotal}`
+                                  : `Загрузка баннеров (${doneCount} из ${BANNER_ORDER.length}) · Найдено наград: ${liveNewDropsTotal}`}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2.5 font-mono-nums shrink-0">
+                              <span className="text-ink-muted hidden sm:inline">
+                                Проверено круток: {livePullsTotal}
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className="text-ink-subtle hidden sm:inline"
+                              >
+                                ·
+                              </span>
+                              <span
+                                className={`font-semibold ${
+                                  isDone ? 'text-emerald-300' : 'text-accent-hover'
+                                }`}
+                              >
+                                {overallPct}%
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="h-2 w-full rounded-full bg-canvas overflow-hidden border border-line/60">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                isDone ? 'bg-emerald-400' : 'bg-accent'
+                              }`}
+                              style={{ width: `${overallPct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Live Streaming 5-Row Banner List */}
+                        <div className="flex-1 min-h-0 divide-y divide-line/70 flex flex-col">
+                          {BANNER_ORDER.map((bId) => {
+                            const entry = bannerProgressMap?.[bId];
+                            const res = isDone
+                              ? gameImportResults?.results[bId]
+                              : entry?.result;
+                            const status = isDone ? 'done' : entry?.status ?? 'pending';
+
+                            const syncNote = res
+                              ? gameImportMode === 'replace'
+                                ? 'Полная замена'
+                                : res.stoppedEarly
+                                  ? res.newDrops.length > 0
+                                    ? 'Быстрая стыковка'
+                                    : 'Быстрая сверка'
+                                  : res.matchedExisting
+                                    ? 'Стыковка с историей'
+                                    : res.newDrops.length > 0
+                                      ? 'Добавлено в конец'
+                                      : 'Без изменений'
+                              : status === 'loading'
+                                ? `Загрузка, стр. ${entry?.page ?? 1}`
+                                : 'Ожидание';
+
+                            return (
+                              <div
+                                key={bId}
+                                className="flex-1 px-4 py-2 flex items-center justify-between gap-3 min-h-0"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {status === 'done' ? (
+                                    <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                                  ) : status === 'loading' ? (
+                                    <Loader2 className="w-4 h-4 animate-spin text-accent-hover shrink-0" />
+                                  ) : (
+                                    <span
+                                      aria-hidden="true"
+                                      className="w-2 h-2 mx-1 rounded-full bg-line-strong shrink-0"
+                                    />
+                                  )}
+
+                                  <span
+                                    className={`text-xs font-medium truncate ${
+                                      status === 'pending' ? 'text-ink-muted' : 'text-ink'
+                                    }`}
+                                  >
+                                    {BANNER_META[bId].title}
+                                  </span>
+
+                                  <span
+                                    aria-hidden="true"
+                                    className="text-ink-subtle hidden sm:inline shrink-0"
+                                  >
+                                    ·
+                                  </span>
+                                  <span
+                                    className={`text-[11px] hidden sm:inline truncate ${
+                                      status === 'loading'
+                                        ? 'text-accent-hover'
+                                        : status === 'pending'
+                                          ? 'text-ink-subtle'
+                                          : 'text-ink-muted'
+                                    }`}
+                                  >
+                                    {syncNote}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-2.5 font-mono-nums text-xs shrink-0">
+                                  {res ? (
+                                    <>
+                                      <span className="text-ink-muted">
+                                        {res.stoppedEarly
+                                          ? `Проверено: ${res.totalPullsCount}`
+                                          : `Круток: ${res.totalPullsCount}`}
+                                      </span>
+                                      <span aria-hidden="true" className="text-ink-subtle">
+                                        ·
+                                      </span>
+                                      <span
+                                        className={
+                                          res.newDrops.length > 0
+                                            ? 'text-accent-hover font-semibold'
+                                            : 'text-ink-subtle'
+                                        }
+                                      >
+                                        +{res.newDrops.length} наград
+                                      </span>
+                                    </>
+                                  ) : status === 'loading' ? (
+                                    <span className="text-ink-muted">
+                                      Круток: {entry?.fetchedPulls ?? 0}
+                                    </span>
+                                  ) : (
+                                    <span className="text-ink-subtle">—</span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="px-4 py-2.5 border-t border-line bg-surface-sub/60 flex items-center justify-between gap-3 shrink-0">
+                          <span className="text-xs text-ink-muted truncate">
+                            {isDone && gameImportResults
+                              ? gameImportResults.allNewCustoms.length > 0
+                                ? `Новых предметов для каталога: ${gameImportResults.allNewCustoms.length}`
+                                : 'Проверьте итоги и сохраните историю'
+                              : 'Идёт поочерёдная загрузка баннеров...'}
+                          </span>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            {isDone ? (
+                              <button
+                                type="button"
+                                onClick={() => setGameImportResults(null)}
+                                className="h-9 px-4 rounded-lg bg-control text-ink-soft text-xs font-medium hover:bg-control-hover whitespace-nowrap cursor-pointer"
+                              >
+                                Сбросить
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleCancelFetch}
+                                className="h-9 px-4 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-medium hover:bg-rose-500/25 whitespace-nowrap cursor-pointer"
+                              >
+                                Отмена
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              disabled={!isDone || !gameImportResults}
+                              onClick={handleApplyGameImport}
+                              className="h-9 px-4 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover transition-colors disabled:opacity-40 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              {isDone && gameImportResults
+                                ? `Сохранить в историю (${gameImportResults.totalNewDrops})`
+                                : 'Сохранить в историю'}
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()
+                ) : (
+                  <div className="flex-1 px-6 py-5 flex flex-col items-center justify-center text-center gap-2 text-xs text-ink-subtle">
+                    <p className="text-ink-muted font-medium">
+                      Прямой импорт из клиента игры Genshin Impact
+                    </p>
+                    <p className="max-w-lg leading-relaxed">
+                      После вставки ссылки приложение по очереди загрузит все 5 баннеров за последние 6 месяцев, посчитает шаги по 3★ круткам и в режиме «Только новые» аккуратно добавит недостающие награды без дубликатов.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : tab === 'sheets' ? (
             <div className="flex-1 min-h-0 flex flex-col gap-4">
               {/* 5 Mini Banner Selector Buttons */}
               <div
@@ -429,24 +1113,26 @@ export function ImportBackupModal({
                   ))}
                 </div>
 
-                <label
-                  className="flex items-center gap-2 shrink-0"
-                  title="Сколько пустых круток сделано после самого последнего выпадения"
+                <Tooltip
+                  content="Сколько пустых круток сделано после самого последнего выпадения"
+                  className="inline-flex shrink-0"
                 >
-                  <NumberInput
-                    min={0}
-                    max={89}
-                    value={emptyPullsInput}
-                    onValueChange={(next) => {
-                      setEmptyPullsEdited(true);
-                      setEmptyPullsInput(next);
-                    }}
-                    widthClassName="w-20"
-                  />
-                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
-                    Пустых круток
-                  </span>
-                </label>
+                  <label className="flex items-center gap-2 shrink-0">
+                    <NumberInput
+                      min={0}
+                      max={89}
+                      value={emptyPullsInput}
+                      onValueChange={(next) => {
+                        setEmptyPullsEdited(true);
+                        setEmptyPullsInput(next);
+                      }}
+                      widthClassName="w-20"
+                    />
+                    <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                      Пустых круток
+                    </span>
+                  </label>
+                </Tooltip>
               </div>
 
               {/* Side-by-Side 2-Pane Workspace */}

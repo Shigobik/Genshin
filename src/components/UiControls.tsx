@@ -9,6 +9,7 @@ import {
   type SelectHTMLAttributes,
   type WheelEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Search } from 'lucide-react';
 import type { CatalogItem } from '../types/wish';
 
@@ -36,6 +37,156 @@ export function useBodyScrollLock(locked: boolean): void {
       }
     };
   }, [locked]);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Universal Custom Tooltip                                                   */
+/* -------------------------------------------------------------------------- */
+
+interface TooltipProps {
+  content: ReactNode;
+  children: ReactNode;
+  className?: string;
+  placement?: 'top' | 'bottom';
+  delayMs?: number;
+}
+
+export function Tooltip({
+  content,
+  children,
+  className = 'inline-flex',
+  placement = 'top',
+  delayMs = 180,
+}: TooltipProps) {
+  const triggerRef = useRef<HTMLSpanElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{
+    left: number;
+    top: number;
+    ready: boolean;
+  }>({ left: 0, top: 0, ready: false });
+
+  const clearTimer = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const hideTooltip = () => {
+    clearTimer();
+    setOpen(false);
+    setCoords((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+  };
+
+  const showWithDelay = () => {
+    if (!content) return;
+    clearTimer();
+    timerRef.current = window.setTimeout(() => {
+      setOpen(true);
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    return () => clearTimer();
+  }, []);
+
+  useEffect(() => {
+    if (!content) hideTooltip();
+  }, [content]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const trigger = triggerRef.current;
+    const tip = tooltipRef.current;
+    if (!trigger || !tip) return;
+
+    const updatePosition = () => {
+      const tr = trigger.getBoundingClientRect();
+      const tt = tip.getBoundingClientRect();
+      const margin = 10;
+      const gap = 8;
+
+      let resolvedPlacement = placement;
+      if (placement === 'top' && tr.top - tt.height - gap < margin) {
+        resolvedPlacement = 'bottom';
+      } else if (
+        placement === 'bottom' &&
+        tr.bottom + tt.height + gap > window.innerHeight - margin
+      ) {
+        resolvedPlacement = 'top';
+      }
+
+      const centerX = tr.left + tr.width / 2;
+      const clampedLeft = Math.min(
+        Math.max(margin, centerX - tt.width / 2),
+        Math.max(margin, window.innerWidth - tt.width - margin)
+      );
+
+      const top =
+        resolvedPlacement === 'top' ? tr.top - tt.height - gap : tr.bottom + gap;
+
+      setCoords({
+        left: Math.round(clampedLeft),
+        top: Math.round(Math.max(margin, top)),
+        ready: true,
+      });
+    };
+
+    updatePosition();
+
+    const handleScrollOrResize = () => hideTooltip();
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [open, content, placement]);
+
+  if (!content) {
+    return <>{children}</>;
+  }
+
+  return (
+    <>
+      <span
+        ref={triggerRef}
+        className={className}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'touch') return;
+          showWithDelay();
+        }}
+        onPointerLeave={hideTooltip}
+        onPointerDown={hideTooltip}
+        onFocus={() => showWithDelay()}
+        onBlur={hideTooltip}
+      >
+        {children}
+      </span>
+
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={tooltipRef}
+            role="tooltip"
+            style={{
+              left: `${coords.left}px`,
+              top: `${coords.top}px`,
+            }}
+            className={`fixed z-[120] max-w-[260px] px-2.5 py-1.5 rounded-lg bg-surface-active border border-line-strong text-xs font-medium leading-snug text-ink-soft text-center shadow-xl pointer-events-none transition-opacity duration-100 ${
+              coords.ready ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            {content}
+          </div>,
+          document.body
+        )}
+    </>
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -340,27 +491,29 @@ const TONE_CLASSES: Record<SplitButtonTone, string> = {
 export function SplitActionButton({ left, right }: SplitActionButtonProps) {
   return (
     <div className="h-11 inline-flex items-center rounded-lg border border-line bg-canvas overflow-hidden shrink-0">
-      <button
-        type="button"
-        onClick={left.onClick}
-        disabled={left.disabled}
-        title={left.title}
-        aria-label={left.ariaLabel ?? left.title}
-        className={`h-full px-3.5 inline-flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors ${TONE_CLASSES[left.tone]}`}
-      >
-        {left.icon}
-      </button>
+      <Tooltip content={left.title} className="h-full inline-flex">
+        <button
+          type="button"
+          onClick={left.onClick}
+          disabled={left.disabled}
+          aria-label={left.ariaLabel ?? left.title}
+          className={`h-full px-3.5 inline-flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors ${TONE_CLASSES[left.tone]}`}
+        >
+          {left.icon}
+        </button>
+      </Tooltip>
       <span className="w-px h-5 bg-line" aria-hidden="true" />
-      <button
-        type="button"
-        onClick={right.onClick}
-        disabled={right.disabled}
-        title={right.title}
-        aria-label={right.ariaLabel ?? right.title}
-        className={`h-full px-3.5 inline-flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors ${TONE_CLASSES[right.tone]}`}
-      >
-        {right.icon}
-      </button>
+      <Tooltip content={right.title} className="h-full inline-flex">
+        <button
+          type="button"
+          onClick={right.onClick}
+          disabled={right.disabled}
+          aria-label={right.ariaLabel ?? right.title}
+          className={`h-full px-3.5 inline-flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors ${TONE_CLASSES[right.tone]}`}
+        >
+          {right.icon}
+        </button>
+      </Tooltip>
     </div>
   );
 }

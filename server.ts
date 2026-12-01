@@ -260,6 +260,92 @@ async function getOfflineFirstWishCatalog(): Promise<{
 
 async function startServer() {
   const app = express();
+  app.use(express.json({ limit: '1mb' }));
+
+  app.post('/api/gacha-log/page', async (req: Request, res: Response) => {
+    const { authUrl, gachaType, page = 1, size = 20, endId = '0' } = req.body || {};
+    if (!authUrl || typeof authUrl !== 'string') {
+      res.status(400).json({ error: 'Не указана ссылка' });
+      return;
+    }
+
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(authUrl.trim());
+    } catch {
+      res.status(400).json({ error: 'Некорректная ссылка на историю' });
+      return;
+    }
+
+    const host = parsedUrl.hostname.toLowerCase();
+    const isHoyoverseHost =
+      host === 'hoyoverse.com' ||
+      host.endsWith('.hoyoverse.com') ||
+      host === 'mihoyo.com' ||
+      host.endsWith('.mihoyo.com');
+
+    if (parsedUrl.protocol !== 'https:' || !isHoyoverseHost) {
+      res.status(400).json({
+        error: 'Ссылка должна вести по HTTPS на официальные серверы игры (hoyoverse.com или mihoyo.com)',
+      });
+      return;
+    }
+
+    const allowedPaths = ['/event/gacha_info/api/getGachaLog', '/gacha_info/api/getGachaLog'];
+    let targetEndpoint: string;
+    if (allowedPaths.includes(parsedUrl.pathname)) {
+      targetEndpoint = `${parsedUrl.origin}${parsedUrl.pathname}`;
+    } else {
+      const isMihoyo = host === 'mihoyo.com' || host.endsWith('.mihoyo.com');
+      targetEndpoint = isMihoyo
+        ? 'https://public-operation-hk4e.mihoyo.com/gacha_info/api/getGachaLog'
+        : 'https://public-operation-hk4e.hoyoverse.com/gacha_info/api/getGachaLog';
+    }
+
+    const allowedGachaTypes = new Set(['100', '200', '301', '302', '400', '500']);
+    const safePage = Math.max(1, Math.min(500, Math.floor(Number(page) || 1)));
+    const safeSize = Math.max(1, Math.min(20, Math.floor(Number(size) || 20)));
+    const safeEndId = /^\d{1,30}$/.test(String(endId)) ? String(endId) : '0';
+
+    const queryParams = new URLSearchParams(parsedUrl.search);
+    if (gachaType && allowedGachaTypes.has(String(gachaType))) {
+      queryParams.set('gacha_type', String(gachaType));
+    }
+    queryParams.set('page', String(safePage));
+    queryParams.set('size', String(safeSize));
+    queryParams.set('end_id', safeEndId);
+    if (!queryParams.has('lang')) queryParams.set('lang', 'ru-ru');
+
+    const fullUrl = `${targetEndpoint}?${queryParams.toString()}`;
+
+    try {
+      const upstreamRes = await fetch(fullUrl, {
+        method: 'GET',
+        redirect: 'error',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(12000),
+      });
+
+      if (!upstreamRes.ok) {
+        res.status(upstreamRes.status).json({
+          error: `Сервер игры вернул статус HTTP ${upstreamRes.status}`,
+        });
+        return;
+      }
+
+      const data = await upstreamRes.json();
+      res.json(data);
+    } catch (err) {
+      console.error('Error proxying gacha log request:', err);
+      res.status(502).json({
+        error: 'Не удалось связаться с сервером игры. Проверьте интернет или повторите позже.',
+      });
+    }
+  });
 
   app.get('/api/wish-catalog', async (_req: Request, res: Response) => {
     try {

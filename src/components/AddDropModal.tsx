@@ -14,6 +14,7 @@ import {
   NumberInput,
   RankFilterToggle,
   SplitActionButton,
+  Tooltip,
   useBodyScrollLock,
 } from './UiControls';
 
@@ -694,14 +695,16 @@ export function AddDropModal({
                 }}
               />
             ) : (
-              <button
-                type="button"
-                onClick={clearTopInputs}
-                title="Очистить выбор"
-                className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-line bg-canvas text-ink-muted hover:text-rose-300 hover:bg-control shrink-0 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <Tooltip content="Очистить выбор" className="inline-flex shrink-0">
+                <button
+                  type="button"
+                  onClick={clearTopInputs}
+                  aria-label="Очистить выбор"
+                  className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-line bg-canvas text-ink-muted hover:text-rose-300 hover:bg-control shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </Tooltip>
             )}
           </div>
 
@@ -746,14 +749,16 @@ export function AddDropModal({
                       >
                         {card.pityCount} из {card.hardLimit}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveStaged(card.key)}
-                        title="Убрать"
-                        className="p-1 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                      <Tooltip content="Убрать" className="inline-flex shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveStaged(card.key)}
+                          aria-label="Убрать"
+                          className="p-1 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </Tooltip>
                     </div>
                   </div>
                 );
@@ -777,24 +782,27 @@ export function AddDropModal({
                   const isFive = row.item.rank === 5;
                   const isSelected = selectedItemId === row.item.id;
                   return (
-                    <div
+                    <Tooltip
                       key={row.id}
-                      onClick={() => handleSelectOption(row.item)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleSelectOption(row.item);
-                        }
-                      }}
-                      className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
-                        isFive
-                          ? 'bg-amber-500/[0.06] border-accent/30 hover:border-accent hover:bg-amber-500/[0.12]'
-                          : 'bg-purple-500/[0.06] border-purple-400/25 hover:border-purple-400/60 hover:bg-purple-500/[0.12]'
-                      } ${isSelected ? 'ring-1 ring-accent' : ''}`}
-                      title="Нажмите, чтобы выбрать для добавления"
+                      content="Нажмите, чтобы выбрать для добавления"
+                      className="block w-full"
                     >
+                      <div
+                        onClick={() => handleSelectOption(row.item)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectOption(row.item);
+                          }
+                        }}
+                        className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                          isFive
+                            ? 'bg-amber-500/[0.06] border-accent/30 hover:border-accent hover:bg-amber-500/[0.12]'
+                            : 'bg-purple-500/[0.06] border-purple-400/25 hover:border-purple-400/60 hover:bg-purple-500/[0.12]'
+                        } ${isSelected ? 'ring-1 ring-accent' : ''}`}
+                      >
                       <div className="flex items-center gap-3 min-w-0">
                         <CatalogIcon item={row.item} size="sm" />
                         <div className="min-w-0">
@@ -812,7 +820,8 @@ export function AddDropModal({
                       <div className="text-[11px] text-ink-subtle shrink-0">
                         <span className="hidden sm:inline">Выбрать</span>
                       </div>
-                    </div>
+                      </div>
+                    </Tooltip>
                   );
                 })}
               </div>

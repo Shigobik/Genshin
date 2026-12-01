@@ -46,6 +46,7 @@ import {
   SearchInput,
   ShowMoreButton,
   SplitActionButton,
+  Tooltip,
   UndoToast,
 } from './components/UiControls';
 import type {
@@ -1229,7 +1230,7 @@ export default function App() {
               <ItemMetaLine
                 item={row.item}
                 extra={
-                  row.note ? (
+                  row.note && !/^\d{4}-\d{2}-\d{2}$/.test(row.note.trim()) ? (
                     <>
                       <span aria-hidden="true">·</span>
                       <span className="truncate text-ink-body">{row.note}</span>
@@ -1260,25 +1261,29 @@ export default function App() {
       </td>
       <td className="py-2.5 pl-2 pr-4 w-24 text-right whitespace-nowrap">
         <div className="inline-flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingRow(row);
-              setAddModalOpen(true);
-            }}
-            title="Редактировать"
-            className="p-1.5 rounded-md text-ink-subtle hover:text-ink hover:bg-control cursor-pointer"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDeleteRow(row)}
-            title="Удалить"
-            className="p-1.5 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          <Tooltip content="Редактировать">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingRow(row);
+                setAddModalOpen(true);
+              }}
+              aria-label="Редактировать"
+              className="p-1.5 rounded-md text-ink-subtle hover:text-ink hover:bg-control cursor-pointer"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+          </Tooltip>
+          <Tooltip content="Удалить">
+            <button
+              type="button"
+              onClick={() => handleDeleteRow(row)}
+              aria-label="Удалить"
+              className="p-1.5 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </Tooltip>
         </div>
       </td>
     </tr>
@@ -1301,15 +1306,16 @@ export default function App() {
               <BrandStarIcon className="w-7 h-7 drop-shadow-sm group-hover:scale-105 transition-transform" />
               <span>Архив молитв</span>
             </a>
-            <button
-              type="button"
-              onClick={() => setChangelogOpen(true)}
-              title="История версий и изменений"
-              aria-label={`Версия ${__APP_VERSION__}, открыть историю изменений`}
-              className="text-[11px] font-mono-nums font-normal text-ink-subtle hover:text-accent-hover transition-colors cursor-pointer px-1.5 py-0.5 rounded hover:bg-surface"
-            >
-              v{__APP_VERSION__}
-            </button>
+            <Tooltip content="История версий и изменений" placement="bottom">
+              <button
+                type="button"
+                onClick={() => setChangelogOpen(true)}
+                aria-label={`Версия ${__APP_VERSION__}, открыть историю изменений`}
+                className="text-[11px] font-mono-nums font-normal text-ink-subtle hover:text-accent-hover transition-colors cursor-pointer px-1.5 py-0.5 rounded hover:bg-surface"
+              >
+                v{__APP_VERSION__}
+              </button>
+            </Tooltip>
           </div>
 
           <nav aria-label="Разделы приложения" className="hidden md:block justify-self-center">
@@ -1327,43 +1333,49 @@ export default function App() {
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 justify-self-end">
             {firebaseUser && (
-              <button
-                type="button"
-                onClick={handleManualCloudSync}
-                disabled={cloudSyncing}
-                className={`hidden sm:inline-flex items-center justify-center gap-1.5 min-w-[122px] px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 transition-colors ${
-                  cloudError
-                    ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
-                    : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
-                }`}
-                title={
+              <Tooltip
+                content={
                   cloudError
                     ? `${cloudError} Нажмите, чтобы повторить.`
                     : cloudSyncing
                       ? 'Сохранение изменений в облако...'
                       : 'Изменения сохраняются в облако автоматически. Нажмите для полной синхронизации.'
                 }
+                placement="bottom"
+                className="hidden sm:inline-flex"
               >
-                {cloudSyncing ? (
-                  <Cloud className="w-3.5 h-3.5 animate-pulse shrink-0" />
-                ) : (
-                  <CloudCheck className="w-3.5 h-3.5 shrink-0" />
-                )}
-                <span>
-                  {cloudError ? 'Повторить' : cloudSyncing ? 'Сохранение...' : 'В облаке'}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={handleManualCloudSync}
+                  disabled={cloudSyncing}
+                  className={`inline-flex items-center justify-center gap-1.5 min-w-[122px] px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 transition-colors ${
+                    cloudError
+                      ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
+                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
+                  }`}
+                >
+                  {cloudSyncing ? (
+                    <Cloud className="w-3.5 h-3.5 animate-pulse shrink-0" />
+                  ) : (
+                    <CloudCheck className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {cloudError ? 'Повторить' : cloudSyncing ? 'Сохранение...' : 'В облаке'}
+                  </span>
+                </button>
+              </Tooltip>
             )}
 
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Настройки"
-              title="Настройки"
-              className="p-2 rounded-lg bg-surface border border-line text-ink-muted hover:text-ink hover:bg-control transition-colors cursor-pointer"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
+            <Tooltip content="Настройки" placement="bottom">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-label="Настройки"
+                className="p-2 rounded-lg bg-surface border border-line text-ink-muted hover:text-ink hover:bg-control transition-colors cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            </Tooltip>
 
             {firebaseUser ? (
               <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-xs text-ink-body">
@@ -1379,14 +1391,16 @@ export default function App() {
                 <span className="max-w-[120px] truncate hidden md:inline">
                   {firebaseUser.displayName || firebaseUser.email}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => logoutUser()}
-                  title="Выйти"
-                  className="p-1 rounded hover:text-rose-300 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
+                <Tooltip content="Выйти" placement="bottom">
+                  <button
+                    type="button"
+                    onClick={() => logoutUser()}
+                    aria-label="Выйти"
+                    className="p-1 rounded hover:text-rose-300 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </Tooltip>
               </div>
             ) : (
               <button
@@ -1602,10 +1616,13 @@ export default function App() {
                           {has5 && (
                             <div
                               aria-hidden="true"
-                              title={`Софт-гарант: ${meta.softPity5}`}
-                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[2px] h-3 rounded-full bg-ink-soft/80 pointer-events-none"
+                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 px-1 py-1.5"
                               style={{ left: `${softPct}%` }}
-                            />
+                            >
+                              <Tooltip content={`Софт-гарант: ${meta.softPity5}`}>
+                                <div className="w-[2px] h-3 rounded-full bg-ink-soft/80" />
+                              </Tooltip>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -1689,18 +1706,22 @@ export default function App() {
                       }}
                     />
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmptyPullsDraft('');
-                        setEditingEmptyPulls(true);
-                      }}
-                      title="Прибавить или убавить пустые крутки (например 5 или -5)"
-                      aria-label="Прибавить или убавить пустые крутки"
-                      className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-line bg-canvas text-ink-muted hover:text-ink hover:bg-control shrink-0 cursor-pointer transition-colors"
+                    <Tooltip
+                      content="Прибавить или убавить пустые крутки (например 5 или -5)"
+                      className="inline-flex shrink-0"
                     >
-                      <Pencil className="w-4 h-4" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmptyPullsDraft('');
+                          setEditingEmptyPulls(true);
+                        }}
+                        aria-label="Прибавить или убавить пустые крутки"
+                        className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-line bg-canvas text-ink-muted hover:text-ink hover:bg-control shrink-0 cursor-pointer transition-colors"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
@@ -1837,28 +1858,36 @@ export default function App() {
                         По циклам
                       </button>
                       <span aria-hidden="true" className="w-px h-4 shrink-0 bg-line-strong" />
-                      <button
-                        type="button"
-                        disabled={cycleGroups.length === 0}
-                        onClick={handleToggleAllCycles}
-                        title={
-                          areAllCyclesCollapsed ? 'Развернуть все циклы' : 'Свернуть все циклы'
+                      <Tooltip
+                        content={
+                          areAllCyclesCollapsed
+                            ? 'Развернуть все циклы'
+                            : 'Свернуть все циклы'
                         }
-                        aria-label={
-                          areAllCyclesCollapsed ? 'Развернуть все циклы' : 'Свернуть все циклы'
-                        }
-                        className={`self-stretch inline-flex items-center justify-center px-2 rounded-r-md transition-colors ${
-                          cycleGroups.length > 0
-                            ? 'text-ink-soft hover:text-ink hover:bg-control-hover cursor-pointer'
-                            : 'text-ink-subtle/50 cursor-default'
-                        }`}
+                        className="self-stretch inline-flex"
                       >
-                        {areAllCyclesCollapsed ? (
-                          <ChevronsUpDown className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronsDownUp className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={cycleGroups.length === 0}
+                          onClick={handleToggleAllCycles}
+                          aria-label={
+                            areAllCyclesCollapsed
+                              ? 'Развернуть все циклы'
+                              : 'Свернуть все циклы'
+                          }
+                          className={`h-full inline-flex items-center justify-center px-2 rounded-r-md transition-colors ${
+                            cycleGroups.length > 0
+                              ? 'text-ink-soft hover:text-ink hover:bg-control-hover cursor-pointer'
+                              : 'text-ink-subtle/50 cursor-default'
+                          }`}
+                        >
+                          {areAllCyclesCollapsed ? (
+                            <ChevronsUpDown className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronsDownUp className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </Tooltip>
                     </div>
                   )}
                 </div>
@@ -2011,13 +2040,7 @@ export default function App() {
         )}
 
         {activeTab === 'statistics' && (
-          <StatisticsView
-            bannerStats={bannerStats}
-            onSelectBanner={(id) => {
-              setSelectedBanner(id);
-              setActiveTab('banners');
-            }}
-          />
+          <StatisticsView bannerStats={bannerStats} />
         )}
 
         {activeTab === 'catalog' && (
@@ -2118,10 +2141,13 @@ export default function App() {
         customCatalog={customCatalog}
         onImportBannerDrops={({ bannerId, mode, drops, emptyPulls, newCustomItems }) => {
           if (newCustomItems.length > 0) {
-            setCustomCatalog((prev) => ({
-              ...prev,
-              customItems: [...newCustomItems, ...prev.customItems],
-            }));
+            setCustomCatalog((prev) => {
+              const existingIds = new Set(prev.customItems.map((c) => c.id));
+              const uniqueNew = newCustomItems.filter((c) => !existingIds.has(c.id));
+              return uniqueNew.length > 0
+                ? { ...prev, customItems: [...uniqueNew, ...prev.customItems] }
+                : prev;
+            });
           }
           setBanners((prev) => ({
             ...prev,
@@ -2132,6 +2158,25 @@ export default function App() {
           }));
           setSelectedBanner(bannerId);
           setActiveTab('banners');
+        }}
+        onBatchImportBanners={({ banners: nextBanners, newCustomItems, summaryText }) => {
+          const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          setUndoToasts((prev) => [
+            ...prev,
+            { id: toastId, label: summaryText, banners },
+          ]);
+          if (newCustomItems.length > 0) {
+            setCustomCatalog((prev) => {
+              const existingIds = new Set(prev.customItems.map((c) => c.id));
+              const uniqueNew = newCustomItems.filter((c) => !existingIds.has(c.id));
+              return uniqueNew.length > 0
+                ? { ...prev, customItems: [...uniqueNew, ...prev.customItems] }
+                : prev;
+            });
+          }
+          setBanners(nextBanners);
+          setActiveTab('banners');
+          setImportModalOpen(false);
         }}
         onRestoreBackup={(backup) => {
           setBanners(backup.banners);

@@ -20,6 +20,7 @@ import {
   ShowMoreButton,
   StandardFilterToggle,
   ToggleSwitch,
+  Tooltip,
   useBodyScrollLock,
 } from './UiControls';
 
@@ -331,63 +332,71 @@ export function CatalogManagerView({
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openEditModal(item)}
-                  title="Редактировать"
-                  aria-label={`Редактировать ${item.name}`}
-                  className="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-control transition-colors cursor-pointer"
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
+                <Tooltip content="Редактировать">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    aria-label={`Редактировать ${item.name}`}
+                    className="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-control transition-colors cursor-pointer"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                </Tooltip>
 
                 {!item.isCustom ? (
                   <>
-                    <button
-                      type="button"
-                      disabled={isIgnored || syncingAll || isSyncingOne}
-                      onClick={() => onSyncOneItem(item.id)}
-                      title={
+                    <Tooltip
+                      content={
                         isIgnored
                           ? 'Обновление запрещено (снимите запрет справа)'
                           : 'Обновить только эту запись из внешней базы'
                       }
-                      aria-label={`Обновить ${item.name}`}
-                      className="p-2 rounded-lg text-ink-muted hover:text-accent-hover hover:bg-control disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
                     >
-                      <RefreshCw
-                        className={`w-4 h-4 ${isSyncingOne ? 'animate-spin text-accent-hover' : ''}`}
-                      />
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isIgnored || syncingAll || isSyncingOne}
+                        onClick={() => onSyncOneItem(item.id)}
+                        aria-label={`Обновить ${item.name}`}
+                        className="p-2 rounded-lg text-ink-muted hover:text-accent-hover hover:bg-control disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <RefreshCw
+                          className={`w-4 h-4 ${isSyncingOne ? 'animate-spin text-accent-hover' : ''}`}
+                        />
+                      </button>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      onClick={() => onToggleIgnoreSync(item.id)}
-                      title={
+                    <Tooltip
+                      content={
                         isIgnored
                           ? 'Запрещено для общего обновления (нажмите, чтобы разрешить)'
                           : 'Запретить перезапись при общем обновлении'
                       }
-                      aria-label={`Переключить игнорирование обновления для ${item.name}`}
-                      className={`p-2 rounded-lg transition-colors cursor-pointer ${
-                        isIgnored
-                          ? 'text-accent-hover bg-amber-500/15 hover:bg-amber-500/25'
-                          : 'text-ink-subtle hover:text-ink hover:bg-control'
-                      }`}
                     >
-                      <RefreshCwOff className="w-4 h-4" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onToggleIgnoreSync(item.id)}
+                        aria-label={`Переключить игнорирование обновления для ${item.name}`}
+                        className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                          isIgnored
+                            ? 'text-accent-hover bg-amber-500/15 hover:bg-amber-500/25'
+                            : 'text-ink-subtle hover:text-ink hover:bg-control'
+                        }`}
+                      >
+                        <RefreshCwOff className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
                   </>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => onDeleteCustomItem(item.id)}
-                    title="Удалить свой предмет"
-                    aria-label={`Удалить ${item.name}`}
-                    className="p-2 rounded-lg text-ink-subtle hover:text-rose-300 hover:bg-control transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <Tooltip content="Удалить свой предмет">
+                    <button
+                      type="button"
+                      onClick={() => onDeleteCustomItem(item.id)}
+                      aria-label={`Удалить ${item.name}`}
+                      className="p-2 rounded-lg text-ink-subtle hover:text-rose-300 hover:bg-control transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             </div>
