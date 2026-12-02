@@ -16,8 +16,15 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import type { BannerId, BannersStore, BannerState, CustomCatalogStore } from '../types/wish';
-import { BANNER_ORDER } from './wishCalculator';
+import type { BannerId, BannersStore, BannerState, CustomCatalogStore, WishTrackerBackup } from '../types/wish';
+import {
+  BANNER_ORDER,
+  createEmptyBannersStore,
+  hasAnyWishOrCatalogData,
+  normalizeBannerState,
+  normalizeBannersStore,
+  normalizeCustomCatalog,
+} from './wishCalculator';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -286,13 +293,7 @@ export async function loadUserDataFromFirestore(userId: string): Promise<{
   banners: BannersStore | null;
   customCatalog: CustomCatalogStore | null;
 }> {
-  const bannersStore: BannersStore = {
-    character: { drops: [], emptyPulls: 0 },
-    weapon: { drops: [], emptyPulls: 0 },
-    standard: { drops: [], emptyPulls: 0 },
-    chronicled: { drops: [], emptyPulls: 0 },
-    beginner: { drops: [], emptyPulls: 0 },
-  };
+  const bannersStore = createEmptyBannersStore();
 
   let hasAnyBannerData = false;
   for (const bannerId of BANNER_ORDER) {
@@ -300,11 +301,7 @@ export async function loadUserDataFromFirestore(userId: string): Promise<{
     try {
       const snap = await getDoc(doc(db, `users/${userId}/banners`, bannerId));
       if (snap.exists()) {
-        const data = snap.data();
-        bannersStore[bannerId] = {
-          drops: Array.isArray(data.drops) ? data.drops : [],
-          emptyPulls: Number(data.emptyPulls) || 0,
-        };
+        bannersStore[bannerId] = normalizeBannerState(snap.data());
         hasAnyBannerData = true;
       }
     } catch (error) {
@@ -317,13 +314,7 @@ export async function loadUserDataFromFirestore(userId: string): Promise<{
   try {
     const catalogSnap = await getDoc(doc(db, 'users', userId, 'settings', 'catalog'));
     if (catalogSnap.exists()) {
-      const data = catalogSnap.data();
-      customCatalog = {
-        customItems: Array.isArray(data.customItems) ? data.customItems : [],
-        iconOverrides: data.iconOverrides ?? {},
-        itemOverrides: data.itemOverrides ?? {},
-        ignoredSyncIds: Array.isArray(data.ignoredSyncIds) ? data.ignoredSyncIds : [],
-      };
+      customCatalog = normalizeCustomCatalog(catalogSnap.data());
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, catalogPath);
@@ -373,10 +364,7 @@ export function subscribeToUserCloudData(
       doc(db, `users/${userId}/banners`, bannerId),
       (snap) => {
         const data: BannerState | null = snap.exists()
-          ? {
-              drops: Array.isArray(snap.data().drops) ? snap.data().drops : [],
-              emptyPulls: Number(snap.data().emptyPulls) || 0,
-            }
+          ? normalizeBannerState(snap.data())
           : null;
         callbacks.onBannerSnapshot(bannerId, data, {
           hasPendingWrites: snap.metadata.hasPendingWrites,
@@ -399,14 +387,7 @@ export function subscribeToUserCloudData(
     doc(db, 'users', userId, 'settings', 'catalog'),
     (snap) => {
       const data: CustomCatalogStore | null = snap.exists()
-        ? {
-            customItems: Array.isArray(snap.data().customItems) ? snap.data().customItems : [],
-            iconOverrides: snap.data().iconOverrides ?? {},
-            itemOverrides: snap.data().itemOverrides ?? {},
-            ignoredSyncIds: Array.isArray(snap.data().ignoredSyncIds)
-              ? snap.data().ignoredSyncIds
-              : [],
-          }
+        ? normalizeCustomCatalog(snap.data())
         : null;
       callbacks.onCatalogSnapshot(data, {
         hasPendingWrites: snap.metadata.hasPendingWrites,
@@ -428,3 +409,75 @@ export function subscribeToUserCloudData(
     for (const u of unsubs) u();
   };
 }
+
+export const CLOUD_WEEKLY_BACKUP_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export async function saveCloudBackupToFirestore(
+  userId: string,
+  banners: BannersStore,
+  customCatalog: CustomCatalogStore
+): Promise<string> {
+  await ensureUserProfileDoc(userId);
+  const exportedAt = new Date().toISOString();
+  const normalizedBanners = normalizeBannersStore(banners);
+  const payload = {
+    version: 1,
+    exportedAt,
+    banners: stripUndefinedDeep(normalizedBanners),
+    customCatalog: sanitizeCatalogPayload(customCatalog, exportedAt),
+  };
+  const path = `users/${userId}/backups/weekly`;
+  try {
+    await setDoc(doc(db, `users/${userId}/backups`, 'weekly'), payload);
+    return exportedAt;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function loadCloudBackupFromFirestore(
+  userId: string
+): Promise<{ backup: WishTrackerBackup | null; updatedAt: string | null }> {
+  const path = `users/${userId}/backups/weekly`;
+  try {
+    const snap = await getDoc(doc(db, `users/${userId}/backups`, 'weekly'));
+    if (!snap.exists()) return { backup: null, updatedAt: null };
+    const data = snap.data();
+    const updatedAt = typeof data.exportedAt === 'string' && data.exportedAt ? data.exportedAt : null;
+    const backup: WishTrackerBackup = {
+      version: 1,
+      exportedAt: updatedAt || new Date().toISOString(),
+      banners: normalizeBannersStore(data.banners),
+      customCatalog: normalizeCustomCatalog(data.customCatalog),
+    };
+    return {
+      backup,
+      updatedAt,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function ensureWeeklyCloudBackup(
+  userId: string,
+  banners: BannersStore,
+  customCatalog: CustomCatalogStore
+): Promise<{ status: 'skipped-empty' | 'fresh' | 'saved'; updatedAt: string | null }> {
+  if (!hasAnyWishOrCatalogData(banners, customCatalog)) {
+    return { status: 'skipped-empty', updatedAt: null };
+  }
+
+  const { updatedAt } = await loadCloudBackupFromFirestore(userId);
+  const parsedMs = updatedAt ? Date.parse(updatedAt) : Number.NaN;
+  const isFresh =
+    Number.isFinite(parsedMs) && Date.now() - parsedMs < CLOUD_WEEKLY_BACKUP_INTERVAL_MS;
+
+  if (isFresh) {
+    return { status: 'fresh', updatedAt };
+  }
+
+  const savedAt = await saveCloudBackupToFirestore(userId, banners, customCatalog);
+  return { status: 'saved', updatedAt: savedAt };
+}
+

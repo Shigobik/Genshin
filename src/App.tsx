@@ -22,6 +22,7 @@ import {
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
+  ensureWeeklyCloudBackup,
   formatCloudSyncError,
   signInWithGoogle,
   logoutUser,
@@ -44,6 +45,7 @@ import {
   NumberInput,
   RankFilterToggle,
   SearchInput,
+  SegmentedToggle,
   ShowMoreButton,
   SplitActionButton,
   Tooltip,
@@ -76,6 +78,9 @@ import {
   createEmptyCustomCatalog,
   DEFAULT_STANDARD_5STAR_IDS,
   formatConstellationOrRefinement,
+  hasAnyWishOrCatalogData,
+  normalizeBannersStore,
+  normalizeCustomCatalog,
   normalizeNameKey,
   supportsRateUpTracking,
 } from './utils/wishCalculator';
@@ -143,17 +148,7 @@ function loadBannersStore(): BannersStore {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_BANNERS);
     if (!raw) return createEmptyBannersStore();
-    const parsed = JSON.parse(raw) as Partial<BannersStore>;
-    const empty = createEmptyBannersStore();
-    for (const id of BANNER_ORDER) {
-      if (parsed[id]) {
-        empty[id] = {
-          drops: Array.isArray(parsed[id]?.drops) ? parsed[id]!.drops : [],
-          emptyPulls: Number(parsed[id]?.emptyPulls) || 0,
-        };
-      }
-    }
-    return empty;
+    return normalizeBannersStore(JSON.parse(raw));
   } catch {
     return createEmptyBannersStore();
   }
@@ -163,13 +158,7 @@ function loadCustomCatalog(): CustomCatalogStore {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_CUSTOM);
     if (!raw) return createEmptyCustomCatalog();
-    const parsed = JSON.parse(raw) as Partial<CustomCatalogStore>;
-    return {
-      customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],
-      iconOverrides: parsed.iconOverrides ?? {},
-      itemOverrides: parsed.itemOverrides ?? {},
-      ignoredSyncIds: Array.isArray(parsed.ignoredSyncIds) ? parsed.ignoredSyncIds : [],
-    };
+    return normalizeCustomCatalog(JSON.parse(raw));
   } catch {
     return createEmptyCustomCatalog();
   }
@@ -206,6 +195,40 @@ function serializeCatalogStore(catalog: CustomCatalogStore): string {
     itemOverrides: catalog.itemOverrides ?? {},
     ignoredSyncIds: Array.isArray(catalog.ignoredSyncIds) ? catalog.ignoredSyncIds : [],
   });
+}
+
+async function fetchOfficialCatalogJson(options?: {
+  bustCache?: boolean;
+  signal?: AbortSignal;
+}): Promise<{ items: CatalogItem[]; updatedAt: number } | null> {
+  const qs = options?.bustCache ? `?t=${Date.now()}` : '';
+  try {
+    const res = await fetch(`./data/wish-catalog.json${qs}`, { signal: options?.signal });
+    const cType = res.headers.get('content-type') || '';
+    if (res.ok && cType.includes('application/json')) {
+      const data = (await res.json()) as { items?: CatalogItem[]; updatedAt?: number };
+      if (Array.isArray(data?.items)) {
+        return {
+          items: data.items,
+          updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
+        };
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') throw err;
+  }
+
+  const resGithub = await fetch(
+    `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json${qs}`,
+    { signal: options?.signal }
+  );
+  if (!resGithub.ok) return null;
+  const gData = (await resGithub.json()) as { items?: CatalogItem[]; updatedAt?: number };
+  if (!Array.isArray(gData?.items)) return null;
+  return {
+    items: gData.items,
+    updatedAt: typeof gData.updatedAt === 'number' ? gData.updatedAt : Date.now(),
+  };
 }
 
 export default function App() {
@@ -265,8 +288,35 @@ export default function App() {
   const [createCustomInitialName, setCreateCustomInitialName] = useState('');
 
   const [undoToasts, setUndoToasts] = useState<
-    Array<{ id: string; label: string; banners: BannersStore }>
+    Array<{
+      id: string;
+      label: string;
+      banners: BannersStore;
+      customCatalog?: CustomCatalogStore;
+    }>
   >([]);
+
+  const pushUndoToast = useCallback(
+    (label: string, snapshotBanners: BannersStore, snapshotCatalog?: CustomCatalogStore) => {
+      const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      setUndoToasts((prev) => [
+        ...prev,
+        { id: toastId, label, banners: snapshotBanners, customCatalog: snapshotCatalog },
+      ]);
+    },
+    []
+  );
+
+  const appendUniqueCustomItems = useCallback((newCustomItems: CatalogItem[]) => {
+    if (newCustomItems.length === 0) return;
+    setCustomCatalog((prev) => {
+      const existingIds = new Set(prev.customItems.map((c) => c.id));
+      const uniqueNew = newCustomItems.filter((c) => !existingIds.has(c.id));
+      return uniqueNew.length > 0
+        ? { ...prev, customItems: [...uniqueNew, ...prev.customItems] }
+        : prev;
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -335,6 +385,8 @@ export default function App() {
   const pendingCatalogRef = useRef(false);
   const flushTimerRef = useRef<number | null>(null);
   const isFlushingRef = useRef(false);
+  const weeklyBackupTimerRef = useRef<number | null>(null);
+  const weeklyBackupCheckedUidRef = useRef<string | null>(null);
 
   const flushCloudChanges = useCallback(async () => {
     if (flushTimerRef.current !== null) {
@@ -406,6 +458,11 @@ export default function App() {
         flushTimerRef.current = null;
       }
 
+      if (weeklyBackupTimerRef.current !== null) {
+        window.clearTimeout(weeklyBackupTimerRef.current);
+        weeklyBackupTimerRef.current = null;
+      }
+
       pendingBannersRef.current.clear();
       pendingCatalogRef.current = false;
       lastSyncedBannerJsonRef.current = {};
@@ -415,9 +472,33 @@ export default function App() {
       setFirebaseUser(u);
 
       if (!u) {
+        weeklyBackupCheckedUidRef.current = null;
         setCloudSyncing(false);
         return;
       }
+
+      const scheduleWeeklyBackupCheck = (uid: string) => {
+        if (weeklyBackupCheckedUidRef.current === uid) return;
+        if (weeklyBackupTimerRef.current !== null) {
+          window.clearTimeout(weeklyBackupTimerRef.current);
+        }
+        weeklyBackupTimerRef.current = window.setTimeout(() => {
+          weeklyBackupTimerRef.current = null;
+          if (
+            firebaseUserRef.current?.uid !== uid ||
+            !cloudReadyRef.current ||
+            weeklyBackupCheckedUidRef.current === uid
+          ) {
+            return;
+          }
+          weeklyBackupCheckedUidRef.current = uid;
+          void ensureWeeklyCloudBackup(
+            uid,
+            bannersRef.current,
+            customCatalogRef.current
+          ).catch(() => {});
+        }, 1500);
+      };
 
       setCloudSyncing(true);
       unsubCloud = subscribeToUserCloudData(u.uid, {
@@ -450,21 +531,12 @@ export default function App() {
 
           if (!hasAnyCloudData) {
             // Brand-new cloud account: upload existing local state if any
-            const currentBanners = bannersRef.current;
-            const currentCatalog = customCatalogRef.current;
-            const hasLocalData =
-              BANNER_ORDER.some(
-                (id) => currentBanners[id].drops.length > 0 || currentBanners[id].emptyPulls > 0
-              ) ||
-              currentCatalog.customItems.length > 0 ||
-              Object.keys(currentCatalog.iconOverrides).length > 0 ||
-              Object.keys(currentCatalog.itemOverrides ?? {}).length > 0 ||
-              (currentCatalog.ignoredSyncIds?.length ?? 0) > 0;
-
-            if (hasLocalData) {
+            if (hasAnyWishOrCatalogData(bannersRef.current, customCatalogRef.current)) {
               for (const id of BANNER_ORDER) pendingBannersRef.current.add(id);
               pendingCatalogRef.current = true;
-              void flushCloudChanges();
+              void flushCloudChanges().then(() => {
+                scheduleWeeklyBackupCheck(u.uid);
+              });
               return;
             }
           }
@@ -478,6 +550,7 @@ export default function App() {
             lastSyncedCatalogJsonRef.current = serializeCatalogStore(customCatalogRef.current);
           }
           setCloudSyncing(false);
+          scheduleWeeklyBackupCheck(u.uid);
         },
         onError: (err) => {
           setCloudError(formatCloudSyncError(err));
@@ -491,6 +564,9 @@ export default function App() {
       unsubAuth();
       if (flushTimerRef.current !== null) {
         window.clearTimeout(flushTimerRef.current);
+      }
+      if (weeklyBackupTimerRef.current !== null) {
+        window.clearTimeout(weeklyBackupTimerRef.current);
       }
     };
   }, [flushCloudChanges]);
@@ -596,42 +672,21 @@ export default function App() {
 
     const loadCatalog = async () => {
       try {
-        let data: { items?: CatalogItem[]; updatedAt?: number } | null = null;
-        try {
-          const res = await fetch('./data/wish-catalog.json', { signal: controller.signal });
-          const cType = res.headers.get('content-type') || '';
-          if (res.ok && cType.includes('application/json')) {
-            data = await res.json();
-          }
-        } catch {
-          // Fallback to GitHub raw
-        }
-
-        if (!data || !Array.isArray(data.items)) {
-          const resGithub = await fetch(
-            'https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json',
-            { signal: controller.signal }
-          );
-          if (resGithub.ok) {
-            data = await resGithub.json();
-          }
-        }
-
-        if (!data || !Array.isArray(data.items)) {
+        const data = await fetchOfficialCatalogJson({ signal: controller.signal });
+        if (!data) {
           throw new Error('Catalog file not found');
         }
 
-        const items = data.items;
         const ignoredSet = new Set(customCatalog.ignoredSyncIds ?? []);
         const prevMap = new Map(officialCatalog.map((i) => [i.id, i]));
         const nextItems =
           ignoredSet.size > 0 && prevMap.size > 0
-            ? items.map((item) =>
+            ? data.items.map((item) =>
                 ignoredSet.has(item.id) && prevMap.has(item.id) ? prevMap.get(item.id)! : item
               )
-            : items;
+            : data.items;
         setOfficialCatalog(nextItems);
-        setCatalogUpdatedAt(typeof data.updatedAt === 'number' ? data.updatedAt : Date.now());
+        setCatalogUpdatedAt(data.updatedAt);
         setCatalogLoading(false);
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') return;
@@ -799,11 +854,7 @@ export default function App() {
   };
 
   const handleDeleteRow = (row: ComputedDropRow) => {
-    const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setUndoToasts((prev) => [
-      ...prev,
-      { id: toastId, label: `Удалено: ${row.item.name}`, banners },
-    ]);
+    pushUndoToast(`Удалено: ${row.item.name}`, banners);
     setBanners((prev) => ({
       ...prev,
       [row.bannerId]: {
@@ -916,11 +967,7 @@ export default function App() {
   };
 
   const handleLoadDemo = () => {
-    const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setUndoToasts((prev) => [
-      ...prev,
-      { id: toastId, label: 'Загружены тестовые данные', banners },
-    ]);
+    pushUndoToast('Загружены тестовые данные', banners);
     setBanners(buildDemoBanners(mergedCatalog));
   };
 
@@ -929,34 +976,14 @@ export default function App() {
     setSyncError(null);
     setSyncMessage(null);
     try {
-      let data: { items?: CatalogItem[]; updatedAt?: number; downloadedIcons?: number } | null = null;
-      try {
-        const res2 = await fetch(`./data/wish-catalog.json?t=${Date.now()}`);
-        const cType2 = res2.headers.get('content-type') || '';
-        if (res2.ok && cType2.includes('application/json')) {
-          data = await res2.json();
-        }
-      } catch {
-        // ignore
+      const data = await fetchOfficialCatalogJson({ bustCache: true });
+      if (!data) {
+        throw new Error('Не удалось получить обновленный каталог из репозитория GitHub.');
       }
-
-      if (!data || !Array.isArray(data.items)) {
-        const res3 = await fetch(
-          `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json?t=${Date.now()}`
-        );
-        if (res3.ok) {
-          data = await res3.json();
-        } else {
-          throw new Error('Не удалось получить обновленный каталог из репозитория GitHub.');
-        }
-      }
-
-      const items = Array.isArray(data?.items) ? data.items : [];
-      const updatedAt = typeof data?.updatedAt === 'number' ? data.updatedAt : Date.now();
 
       const ignoredSet = new Set(customCatalog.ignoredSyncIds ?? []);
       const prevOfficialMap = new Map(officialCatalog.map((i) => [i.id, i]));
-      const nextOfficial = items.map((fresh) =>
+      const nextOfficial = data.items.map((fresh) =>
         ignoredSet.has(fresh.id) && prevOfficialMap.has(fresh.id)
           ? prevOfficialMap.get(fresh.id)!
           : fresh
@@ -968,7 +995,7 @@ export default function App() {
       }
 
       setOfficialCatalog(nextOfficial);
-      setCatalogUpdatedAt(updatedAt);
+      setCatalogUpdatedAt(data.updatedAt);
       setCatalogError(null);
 
       // Overwrite edits except ignored items and user-created custom items
@@ -993,7 +1020,6 @@ export default function App() {
         };
       });
 
-      const iconsCount = typeof data?.downloadedIcons === 'number' ? data.downloadedIcons : 0;
       const skippedText =
         ignoredSet.size > 0 ? ` (пропущено защищённых: ${ignoredSet.size})` : '';
       setSyncMessage(
@@ -1016,42 +1042,19 @@ export default function App() {
     setSyncError(null);
     setSyncMessage(null);
     try {
-      let freshItem: CatalogItem | null = null;
-      let updatedAt = Date.now();
+      const data = await fetchOfficialCatalogJson({ bustCache: true });
+      const freshItem = data?.items.find((i) => i.id === itemId) ?? null;
 
-      try {
-        const res = await fetch(`./data/wish-catalog.json?t=${Date.now()}`);
-        const cType = res.headers.get('content-type') || '';
-        if (res.ok && cType.includes('application/json')) {
-          const data = await res.json();
-          freshItem = data.items?.find((i: CatalogItem) => i.id === itemId) || null;
-          if (typeof data.updatedAt === 'number') updatedAt = data.updatedAt;
-        }
-      } catch {
-        // Fallback
-      }
-
-      if (!freshItem) {
-        const resGithub = await fetch(
-          `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json?t=${Date.now()}`
-        );
-        if (resGithub.ok) {
-          const gData = await resGithub.json();
-          freshItem = gData.items?.find((i: CatalogItem) => i.id === itemId) || null;
-          if (typeof gData.updatedAt === 'number') updatedAt = gData.updatedAt;
-        }
-      }
-
-      if (!freshItem) {
+      if (!freshItem || !data) {
         throw new Error('Запись не найдена в репозитории.');
       }
 
       setOfficialCatalog((prev) =>
         prev.some((i) => i.id === itemId)
-          ? prev.map((i) => (i.id === itemId ? freshItem! : i))
-          : [...prev, freshItem!]
+          ? prev.map((i) => (i.id === itemId ? freshItem : i))
+          : [...prev, freshItem]
       );
-      setCatalogUpdatedAt(updatedAt);
+      setCatalogUpdatedAt(data.updatedAt);
 
       setCustomCatalog((prev) => {
         const nextIcons = { ...prev.iconOverrides };
@@ -1550,7 +1553,9 @@ export default function App() {
                         setVisibleLimit(80);
                         setVisibleCyclesLimit(12);
                       }}
-                      className={`relative rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between ${
+                      className={`relative rounded-xl border ${
+                        visibleBanners.length === 5 ? 'p-3.5 xl:p-4' : 'p-4'
+                      } text-left transition-all cursor-pointer flex flex-col justify-between ${
                         active
                           ? 'bg-surface-active border-accent ring-1 ring-amber-400/50 shadow-[0_8px_24px_-12px_rgba(251,191,36,0.5)]'
                           : 'bg-surface/85 border-line opacity-75 hover:opacity-100 hover:bg-surface-hover hover:border-line-strong'
@@ -1573,21 +1578,26 @@ export default function App() {
                       </div>
 
                       <div>
-                        <div className="mt-2.5 flex items-baseline justify-between gap-2 font-mono-nums">
-                          <div>
+                        <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 font-mono-nums">
+                          <div className="whitespace-nowrap shrink-0">
                             <span className="text-[11px] text-ink-muted mr-1">4★</span>
                             <span className="text-base font-semibold text-rarity-4">
                               {stat.pity4Now}
                             </span>
                             <span className="text-[11px] text-ink-subtle">/{meta.hardPity4}</span>
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 shrink-0">
                             {supportsRateUpTracking(id) && stat.nextIsGuaranteed && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-accent-hover border border-accent/30 leading-none">
-                                Гарант
-                              </span>
+                              <Tooltip
+                                content="Следующий 5★ — гарантированный ивентовый"
+                                className="inline-flex shrink-0"
+                              >
+                                <span className="font-sans px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-accent-hover border border-accent/30 leading-none whitespace-nowrap">
+                                  Гарант
+                                </span>
+                              </Tooltip>
                             )}
-                            <div>
+                            <div className="whitespace-nowrap shrink-0">
                               <span className="text-[11px] text-ink-muted mr-1">5★</span>
                               <span
                                 className={`text-base font-semibold ${
@@ -1793,38 +1803,39 @@ export default function App() {
 
                 <KindFilterToggle value={kindFilter} onChange={setKindFilter} />
 
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-surface border border-line">
-                  <button
-                    type="button"
-                    onClick={() => setSortMode('newest')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                      sortMode === 'newest'
-                        ? 'bg-control text-ink'
-                        : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    <ArrowDown className="w-3.5 h-3.5" />
-                    Новые сверху
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSortMode('oldest')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                      sortMode === 'oldest'
-                        ? 'bg-control text-ink'
-                        : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                    Новые снизу
-                  </button>
-                </div>
+                <SegmentedToggle
+                  size="md"
+                  surface="page"
+                  ariaLabel="Сортировка истории"
+                  value={sortMode}
+                  onChange={setSortMode}
+                  options={[
+                    {
+                      key: 'newest',
+                      label: (
+                        <>
+                          <ArrowDown className="w-3.5 h-3.5" />
+                          Новые сверху
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'oldest',
+                      label: (
+                        <>
+                          <ArrowUp className="w-3.5 h-3.5" />
+                          Новые снизу
+                        </>
+                      ),
+                    },
+                  ]}
+                />
 
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-surface border border-line">
+                <div className="flex items-center gap-1 p-1 h-10 rounded-lg bg-surface border border-line shrink-0">
                   <button
                     type="button"
                     onClick={() => setDisplayMode('flat')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    className={`h-full inline-flex items-center gap-1.5 px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       displayMode === 'flat'
                         ? 'bg-control text-ink'
                         : 'text-ink-muted hover:text-ink'
@@ -1840,14 +1851,14 @@ export default function App() {
                         setVisibleCyclesLimit(12);
                         setDisplayMode('cycles');
                       }}
-                      className="inline-flex items-center rounded-md text-xs font-medium whitespace-nowrap text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                      className="h-full inline-flex items-center rounded-md text-xs font-medium whitespace-nowrap text-ink-muted hover:text-ink transition-colors cursor-pointer"
                     >
-                      <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1.5">
+                      <span className="h-full inline-flex items-center gap-1.5 pl-3 pr-2">
                         <Layers className="w-3.5 h-3.5" />
                         По циклам
                       </span>
                       <span aria-hidden="true" className="w-px h-4 shrink-0 bg-line/70" />
-                      <span className="inline-flex items-center justify-center px-2 py-1.5">
+                      <span className="h-full inline-flex items-center justify-center px-2">
                         {areAllCyclesCollapsed ? (
                           <ChevronsUpDown className="w-3.5 h-3.5" />
                         ) : (
@@ -1856,11 +1867,11 @@ export default function App() {
                       </span>
                     </button>
                   ) : (
-                    <div className="inline-flex items-center rounded-md bg-control">
+                    <div className="h-full inline-flex items-center rounded-md bg-control">
                       <button
                         type="button"
                         onClick={() => setDisplayMode('cycles')}
-                        className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 rounded-l-md text-xs font-medium whitespace-nowrap text-ink cursor-pointer"
+                        className="h-full inline-flex items-center gap-1.5 pl-3 pr-2 rounded-l-md text-xs font-medium whitespace-nowrap text-ink cursor-pointer"
                       >
                         <Layers className="w-3.5 h-3.5" />
                         По циклам
@@ -2108,6 +2119,9 @@ export default function App() {
                 durationMs={5000}
                 onUndo={() => {
                   setBanners(toast.banners);
+                  if (toast.customCatalog) {
+                    setCustomCatalog(toast.customCatalog);
+                  }
                   setUndoToasts((prev) => prev.filter((t) => t.id !== toast.id));
                 }}
                 onDismiss={() => {
@@ -2147,16 +2161,9 @@ export default function App() {
         banners={banners}
         bannerStats={bannerStats}
         customCatalog={customCatalog}
+        firebaseUser={firebaseUser}
         onImportBannerDrops={({ bannerId, mode, drops, emptyPulls, newCustomItems }) => {
-          if (newCustomItems.length > 0) {
-            setCustomCatalog((prev) => {
-              const existingIds = new Set(prev.customItems.map((c) => c.id));
-              const uniqueNew = newCustomItems.filter((c) => !existingIds.has(c.id));
-              return uniqueNew.length > 0
-                ? { ...prev, customItems: [...uniqueNew, ...prev.customItems] }
-                : prev;
-            });
-          }
+          appendUniqueCustomItems(newCustomItems);
           setBanners((prev) => ({
             ...prev,
             [bannerId]: {
@@ -2168,35 +2175,19 @@ export default function App() {
           setActiveTab('banners');
         }}
         onBatchImportBanners={({ banners: nextBanners, newCustomItems, summaryText }) => {
-          const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-          setUndoToasts((prev) => [
-            ...prev,
-            { id: toastId, label: summaryText, banners },
-          ]);
-          if (newCustomItems.length > 0) {
-            setCustomCatalog((prev) => {
-              const existingIds = new Set(prev.customItems.map((c) => c.id));
-              const uniqueNew = newCustomItems.filter((c) => !existingIds.has(c.id));
-              return uniqueNew.length > 0
-                ? { ...prev, customItems: [...uniqueNew, ...prev.customItems] }
-                : prev;
-            });
-          }
+          pushUndoToast(summaryText, banners);
+          appendUniqueCustomItems(newCustomItems);
           setBanners(nextBanners);
           setActiveTab('banners');
           setImportModalOpen(false);
         }}
         onRestoreBackup={(backup) => {
-          setBanners(backup.banners);
-          setCustomCatalog(backup.customCatalog);
+          pushUndoToast('Восстановлена резервная копия', banners, customCatalog);
+          setBanners(normalizeBannersStore(backup.banners));
+          setCustomCatalog(normalizeCustomCatalog(backup.customCatalog));
         }}
-        onLoadDemo={handleLoadDemo}
         onClearAll={() => {
-          const toastId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-          setUndoToasts((prev) => [
-            ...prev,
-            { id: toastId, label: 'Все данные очищены', banners },
-          ]);
+          pushUndoToast('Все данные очищены', banners, customCatalog);
           setBanners(createEmptyBannersStore());
           setCustomCatalog(createEmptyCustomCatalog());
         }}

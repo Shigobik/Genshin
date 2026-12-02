@@ -7,16 +7,21 @@ import {
   RefreshCwOff,
   RotateCcw,
   Trash2,
-  X,
 } from 'lucide-react';
 import type { CatalogItem, ItemKind, ItemOverride, ItemRank } from '../types/wish';
-import { compressImageFileToDataUrl, normalizeNameKey } from '../utils/wishCalculator';
+import {
+  compressImageFileToDataUrl,
+  formatRuDateTime,
+  normalizeNameKey,
+} from '../utils/wishCalculator';
 import {
   CatalogIcon,
   ItemMetaLine,
   KindFilterToggle,
+  ModalCloseButton,
   RankFilterToggle,
   SearchInput,
+  SegmentedToggle,
   ShowMoreButton,
   StandardFilterToggle,
   ToggleSwitch,
@@ -220,12 +225,7 @@ export function CatalogManagerView({
   };
 
   const updatedLabel = catalogUpdatedAt
-    ? new Date(catalogUpdatedAt).toLocaleString('ru-RU', {
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+    ? formatRuDateTime(catalogUpdatedAt, { withYear: false }) || 'ещё не обновлялся'
     : 'ещё не обновлялся';
 
   return (
@@ -433,14 +433,7 @@ export function CatalogManagerView({
               <h3 className="text-base font-semibold text-ink">
                 {isEditMode ? 'Редактирование записи' : 'Новый персонаж или оружие'}
               </h3>
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label="Закрыть"
-                className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <ModalCloseButton onClick={closeModal} />
             </div>
 
             <div className="p-5 space-y-4">
@@ -532,54 +525,42 @@ export function CatalogManagerView({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <span className="text-xs font-medium text-ink-muted">Тип</span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-canvas border border-line">
-                    <button
-                      type="button"
-                      onClick={() => setFormKind('character')}
-                      className={`py-1.5 rounded text-xs font-medium cursor-pointer ${
-                        formKind === 'character'
-                          ? 'bg-control text-ink'
-                          : 'text-ink-muted'
-                      }`}
-                    >
-                      Персонаж
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormKind('weapon')}
-                      className={`py-1.5 rounded text-xs font-medium cursor-pointer ${
-                        formKind === 'weapon'
-                          ? 'bg-control text-ink'
-                          : 'text-ink-muted'
-                      }`}
-                    >
-                      Оружие
-                    </button>
-                  </div>
+                  <SegmentedToggle
+                    size="md"
+                    surface="modal"
+                    fullWidth
+                    ariaLabel="Тип предмета"
+                    value={formKind}
+                    onChange={setFormKind}
+                    options={[
+                      { key: 'character', label: 'Персонаж' },
+                      { key: 'weapon', label: 'Оружие' },
+                    ]}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
                   <span className="text-xs font-medium text-ink-muted">Редкость</span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-canvas border border-line">
-                    <button
-                      type="button"
-                      onClick={() => setFormRank(5)}
-                      className={`py-1.5 rounded text-xs font-medium cursor-pointer ${
-                        formRank === 5 ? 'bg-control text-accent-hover' : 'text-ink-muted'
-                      }`}
-                    >
-                      5★
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormRank(4)}
-                      className={`py-1.5 rounded text-xs font-medium cursor-pointer ${
-                        formRank === 4 ? 'bg-control text-rarity-4' : 'text-ink-muted'
-                      }`}
-                    >
-                      4★
-                    </button>
-                  </div>
+                  <SegmentedToggle
+                    size="md"
+                    surface="modal"
+                    fullWidth
+                    ariaLabel="Редкость предмета"
+                    value={formRank}
+                    onChange={setFormRank}
+                    options={[
+                      {
+                        key: 5,
+                        label: '5★',
+                        activeClassName: 'bg-control text-accent-hover',
+                      },
+                      {
+                        key: 4,
+                        label: '4★',
+                        activeClassName: 'bg-control text-rarity-4',
+                      },
+                    ]}
+                  />
                 </div>
               </div>
 

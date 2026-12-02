@@ -1,8 +1,8 @@
-import { History, X } from 'lucide-react';
+import { History } from 'lucide-react';
 import changelogEntries from '../data/changelog.json';
 import type { BannerId } from '../types/wish';
 import { BANNER_META, BANNER_ORDER } from '../utils/wishCalculator';
-import { ToggleSwitch, useBodyScrollLock } from './UiControls';
+import { ModalCloseButton, ToggleSwitch, useBodyScrollLock } from './UiControls';
 
 interface SettingsModalProps {
   open: boolean;
@@ -43,14 +43,7 @@ export function SettingsModal({
       <div className="w-full max-w-md rounded-xl bg-surface border border-line shadow-2xl overflow-hidden my-auto">
         <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-4">
           <h2 className="text-sm font-semibold text-ink">Настройки</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть"
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} />
         </div>
 
         <div className="p-5 space-y-5">
@@ -183,14 +176,7 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
             <History className="w-4 h-4 text-accent-hover" />
             <h2 className="text-sm font-semibold text-ink">История изменений</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть"
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} />
         </div>
 
         <div className="p-5 max-h-[70vh] overflow-y-auto divide-y divide-line">

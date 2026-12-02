@@ -3,14 +3,21 @@ import {
   AlertCircle,
   Check,
   ClipboardPaste,
+  Cloud,
   Copy,
   Download,
   FileSpreadsheet,
-  History,
   Loader2,
+  RefreshCw,
   Upload,
   X,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import {
+  formatCloudSyncError,
+  loadCloudBackupFromFirestore,
+  saveCloudBackupToFirestore,
+} from '../utils/firebase';
 import type {
   BannerId,
   BannersStore,
@@ -24,6 +31,9 @@ import {
   BANNER_META,
   BANNER_ORDER,
   computeAllStatistics,
+  formatRuDateTime,
+  normalizeBannersStore,
+  normalizeCustomCatalog,
   parseSheetText,
 } from '../utils/wishCalculator';
 import {
@@ -36,31 +46,15 @@ import {
 import {
   CatalogIcon,
   ItemMetaLine,
+  ModalCloseButton,
   NavTabs,
   NumberInput,
+  SegmentedToggle,
   SelectField,
   Tooltip,
   useBodyScrollLock,
 } from './UiControls';
 
-const LAST_EXPORT_STORAGE_KEY = 'wish_tracker_last_export_v1';
-
-interface LastExportRecord {
-  format: 'JSON' | 'CSV';
-  fileName: string;
-  description: string;
-  formattedDate: string;
-}
-
-function loadLastExport(): LastExportRecord | null {
-  try {
-    const raw = localStorage.getItem(LAST_EXPORT_STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
 
 interface ImportBackupModalProps {
   open: boolean;
@@ -69,6 +63,7 @@ interface ImportBackupModalProps {
   banners: BannersStore;
   bannerStats: Record<BannerId, ComputedBannerStats>;
   customCatalog: CustomCatalogStore;
+  firebaseUser?: User | null;
   onImportBannerDrops: (payload: {
     bannerId: BannerId;
     mode: 'replace' | 'append';
@@ -76,13 +71,12 @@ interface ImportBackupModalProps {
     emptyPulls: number;
     newCustomItems: CatalogItem[];
   }) => void;
-  onBatchImportBanners?: (payload: {
+  onBatchImportBanners: (payload: {
     banners: BannersStore;
     newCustomItems: CatalogItem[];
     summaryText: string;
   }) => void;
   onRestoreBackup: (backup: WishTrackerBackup) => void;
-  onLoadDemo: () => void;
   onClearAll: () => void;
   onClose: () => void;
 }
@@ -94,10 +88,10 @@ export function ImportBackupModal({
   banners,
   bannerStats,
   customCatalog,
+  firebaseUser,
   onImportBannerDrops,
   onBatchImportBanners,
   onRestoreBackup,
-  onLoadDemo,
   onClearAll,
   onClose,
 }: ImportBackupModalProps) {
@@ -112,11 +106,75 @@ export function ImportBackupModal({
   const [backupError, setBackupError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [previewScrollbarWidth, setPreviewScrollbarWidth] = useState(0);
-  const [lastExport, setLastExport] = useState<LastExportRecord | null>(() =>
-    loadLastExport()
-  );
+  const [cloudBackupTimestamp, setCloudBackupTimestamp] = useState<string | null>(null);
+  const [cloudAction, setCloudAction] = useState<'restore' | 'update' | null>(null);
   const wasOpenRef = useRef(false);
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      setCloudBackupTimestamp(null);
+      return;
+    }
+    if (!open || tab !== 'backup') return;
+
+    let cancelled = false;
+    loadCloudBackupFromFirestore(firebaseUser.uid)
+      .then(({ updatedAt }) => {
+        if (cancelled) return;
+        setCloudBackupTimestamp(updatedAt ? formatRuDateTime(updatedAt) || null : null);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, tab, firebaseUser]);
+
+  const handleUpdateCloudBackup = async () => {
+    if (!firebaseUser) {
+      setBackupError('Войдите через Google, чтобы сохранять бэкап в облако.');
+      return;
+    }
+    setCloudAction('update');
+    setBackupError(null);
+    setStatusMessage(null);
+    try {
+      const updatedAt = await saveCloudBackupToFirestore(firebaseUser.uid, banners, customCatalog);
+      setCloudBackupTimestamp(formatRuDateTime(updatedAt) || null);
+      setStatusMessage('Облачный бэкап успешно обновлён.');
+    } catch (err: unknown) {
+      setBackupError(formatCloudSyncError(err));
+    } finally {
+      setCloudAction(null);
+    }
+  };
+
+  const handleRestoreCloudBackup = async () => {
+    if (!firebaseUser) {
+      setBackupError('Войдите через Google, чтобы восстанавливать бэкап из облака.');
+      return;
+    }
+    setCloudAction('restore');
+    setBackupError(null);
+    setStatusMessage(null);
+    try {
+      const { backup, updatedAt } = await loadCloudBackupFromFirestore(firebaseUser.uid);
+      if (!backup) {
+        setBackupError('В облаке ещё нет сохранённого бэкапа.');
+        return;
+      }
+      onRestoreBackup(backup);
+      if (updatedAt) {
+        setCloudBackupTimestamp(formatRuDateTime(updatedAt) || null);
+      }
+      setStatusMessage('Данные успешно восстановлены из облачного бэкапа.');
+    } catch (err: unknown) {
+      setBackupError(formatCloudSyncError(err));
+    } finally {
+      setCloudAction(null);
+    }
+  };
 
   // Direct game import state
   const [gameAuthUrl, setGameAuthUrl] = useState('');
@@ -257,27 +315,6 @@ export function ImportBackupModal({
 
   const accountSummary = useMemo(() => computeAllStatistics(bannerStats), [bannerStats]);
 
-  const recordExport = (
-    record: Omit<LastExportRecord, 'formattedDate'>
-  ) => {
-    const now = new Date();
-    const entry: LastExportRecord = {
-      ...record,
-      formattedDate: now.toLocaleString('ru-RU', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    };
-    setLastExport(entry);
-    try {
-      localStorage.setItem(LAST_EXPORT_STORAGE_KEY, JSON.stringify(entry));
-    } catch {
-      // ignore storage errors
-    }
-  };
 
   if (!open) return null;
 
@@ -498,26 +535,11 @@ export function ImportBackupModal({
       };
     }
 
-    if (onBatchImportBanners) {
-      onBatchImportBanners({
-        banners: nextBanners,
-        newCustomItems: gameImportResults.allNewCustoms,
-        summaryText: `Импортировано из игры: ${gameImportResults.totalNewDrops} наград`,
-      });
-    } else {
-      for (const [bId, res] of Object.entries(gameImportResults.results) as [
-        BannerId,
-        ProcessedBannerImportResult,
-      ][]) {
-        onImportBannerDrops({
-          bannerId: bId,
-          mode: 'replace',
-          drops: res.finalDrops,
-          emptyPulls: res.finalEmptyPulls,
-          newCustomItems: bId === 'character' ? gameImportResults.allNewCustoms : [],
-        });
-      }
-    }
+    onBatchImportBanners({
+      banners: nextBanners,
+      newCustomItems: gameImportResults.allNewCustoms,
+      summaryText: `Импортировано из игры: ${gameImportResults.totalNewDrops} наград`,
+    });
 
     setStatusMessage(
       `Успешно импортировано: ${gameImportResults.totalNewDrops} новых наград во все баннеры.`
@@ -597,11 +619,6 @@ export function ImportBackupModal({
     a.click();
     URL.revokeObjectURL(url);
 
-    recordExport({
-      format: 'JSON',
-      fileName,
-      description: `Все 5 баннеров (круток: ${accountSummary.totalPulls})`,
-    });
   };
 
   const handleDownloadCsv = (bannerId: BannerId) => {
@@ -626,11 +643,6 @@ export function ImportBackupModal({
     a.click();
     URL.revokeObjectURL(url);
 
-    recordExport({
-      format: 'CSV',
-      fileName,
-      description: `${BANNER_META[bannerId].shortTitle} (круток: ${stat.totalPulls})`,
-    });
   };
 
   const handleUploadJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -640,24 +652,15 @@ export function ImportBackupModal({
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as Partial<WishTrackerBackup>;
-      if (!parsed || !parsed.banners) {
+      if (!parsed || typeof parsed.banners !== 'object' || !parsed.banners) {
         setBackupError('Неверный формат файла резервной копии.');
         return;
       }
       onRestoreBackup({
         version: 1,
         exportedAt: parsed.exportedAt || new Date().toISOString(),
-        banners: parsed.banners,
-        customCatalog: {
-          customItems: Array.isArray(parsed.customCatalog?.customItems)
-            ? parsed.customCatalog.customItems
-            : [],
-          iconOverrides: parsed.customCatalog?.iconOverrides ?? {},
-          itemOverrides: parsed.customCatalog?.itemOverrides ?? {},
-          ignoredSyncIds: Array.isArray(parsed.customCatalog?.ignoredSyncIds)
-            ? parsed.customCatalog.ignoredSyncIds
-            : [],
-        },
+        banners: normalizeBannersStore(parsed.banners),
+        customCatalog: normalizeCustomCatalog(parsed.customCatalog),
       });
       setBackupError(null);
       setStatusMessage('Резервная копия успешно восстановлена.');
@@ -685,22 +688,16 @@ export function ImportBackupModal({
             onChange={(next) => {
               setTab(next);
               setStatusMessage(null);
+              setBackupError(null);
             }}
             items={[
               { key: 'game', label: 'Прямой импорт из игры' },
               { key: 'sheets', label: 'Перенос из Google Таблицы' },
-              { key: 'backup', label: 'Резервная копия и демо' },
+              { key: 'backup', label: 'Резервная копия' },
             ]}
           />
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть"
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} />
         </div>
 
         {/* Content */}
@@ -712,8 +709,15 @@ export function ImportBackupModal({
             </div>
           )}
 
+          {backupError && (
+            <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-200 flex items-center gap-2 shrink-0">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+              <span>{backupError}</span>
+            </div>
+          )}
+
           {tab === 'game' ? (
-            <div className="flex-1 min-h-0 flex flex-col gap-3.5">
+            <div key="tab-game" className="flex-1 min-h-0 flex flex-col gap-3.5">
               {/* Step 1: PowerShell Command */}
               <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5 shrink-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -810,32 +814,18 @@ export function ImportBackupModal({
                     Вставить
                   </button>
 
-                  <div
-                    className="inline-flex items-center gap-1 p-1 h-10 rounded-lg bg-surface border border-line shrink-0"
-                    role="group"
-                    aria-label="Режим импорта из игры"
-                  >
-                    {(
-                      [
-                        { key: 'append', label: 'Только новые' },
-                        { key: 'replace', label: 'Полная замена' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        disabled={isGameLoading}
-                        onClick={() => setGameImportMode(opt.key)}
-                        className={`h-full px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                          gameImportMode === opt.key
-                            ? 'bg-control text-ink'
-                            : 'text-ink-muted hover:text-ink'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedToggle
+                    size="md"
+                    surface="page"
+                    disabled={isGameLoading}
+                    ariaLabel="Режим импорта из игры"
+                    value={gameImportMode}
+                    onChange={setGameImportMode}
+                    options={[
+                      { key: 'append', label: 'Только новые' },
+                      { key: 'replace', label: 'Полная замена' },
+                    ]}
+                  />
                 </div>
 
                 {gameError && (
@@ -1095,7 +1085,7 @@ export function ImportBackupModal({
               </div>
             </div>
           ) : tab === 'sheets' ? (
-            <div className="flex-1 min-h-0 flex flex-col gap-4">
+            <div key="tab-sheets" className="flex-1 min-h-0 flex flex-col gap-4">
               {/* 5 Mini Banner Selector Buttons */}
               <div
                 className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 shrink-0"
@@ -1146,31 +1136,17 @@ export function ImportBackupModal({
 
               {/* Mode Switch + Empty Pulls Counter */}
               <div className="flex flex-wrap items-center justify-start gap-2.5 shrink-0">
-                <div
-                  className="inline-flex items-center gap-1 p-1 h-11 rounded-lg bg-canvas border border-line"
-                  role="group"
-                  aria-label="Режим импорта"
-                >
-                  {(
-                    [
-                      { key: 'replace', label: 'Заменить' },
-                      { key: 'append', label: 'Добавить' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => setImportMode(opt.key)}
-                      className={`h-full px-3.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                        importMode === opt.key
-                          ? 'bg-control text-ink'
-                          : 'text-ink-muted hover:text-ink'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedToggle
+                  size="lg"
+                  surface="modal"
+                  ariaLabel="Режим импорта"
+                  value={importMode}
+                  onChange={setImportMode}
+                  options={[
+                    { key: 'replace', label: 'Заменить' },
+                    { key: 'append', label: 'Добавить' },
+                  ]}
+                />
 
                 <Tooltip
                   content="Сколько пустых круток сделано после самого последнего выпадения"
@@ -1441,44 +1417,51 @@ export function ImportBackupModal({
               </div>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
+            <div key="tab-backup" className="flex-1 min-h-0 flex flex-col justify-between gap-3">
               {/* JSON Backup & Restore */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5">
-                  <div className="text-sm font-medium text-ink">
-                    Скачать резервную копию (JSON)
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
+                <div className="rounded-xl bg-canvas border border-line p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="text-sm font-medium text-ink">
+                      Скачать резервную копию (JSON)
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Сохраняет все 5 баннеров, счётчики, добавленных персонажей и загруженные иконки в один файл.
+                    </p>
                   </div>
-                  <p className="text-xs text-ink-muted">
-                    Сохраняет все 5 баннеров, счётчики, добавленных персонажей и загруженные иконки в один файл.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleDownloadJson}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer"
-                  >
-                    <Download className="w-4 h-4 text-accent-hover" />
-                    Скачать JSON-файл
-                  </button>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={handleDownloadJson}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer"
+                    >
+                      <Download className="w-4 h-4 text-accent-hover" />
+                      Скачать JSON-файл
+                    </button>
+                  </div>
                 </div>
 
-                <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5">
-                  <div className="text-sm font-medium text-ink">
-                    Восстановить из файла (JSON)
+                <div className="rounded-xl bg-canvas border border-line p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="text-sm font-medium text-ink">
+                      Восстановить из файла (JSON)
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Загрузите ранее сохранённую копию, чтобы перенести данные на другое устройство.
+                    </p>
                   </div>
-                  <p className="text-xs text-ink-muted">
-                    Загрузите ранее сохранённую копию, чтобы перенести данные на другое устройство.
-                  </p>
-                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer">
-                    <Upload className="w-4 h-4 text-accent-hover" />
-                    Выбрать JSON-файл
-                    <input
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={handleUploadJsonFile}
-                      className="hidden"
-                    />
-                  </label>
-                  {backupError && <p className="text-xs text-rose-300">{backupError}</p>}
+                  <div>
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer">
+                      <Upload className="w-4 h-4 text-accent-hover" />
+                      Выбрать JSON-файл
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleUploadJsonFile}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
 
@@ -1515,81 +1498,107 @@ export function ImportBackupModal({
                 </div>
               </div>
 
-              {/* Last Export Card */}
-              <div className="w-full rounded-xl bg-canvas border border-line p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-                  <History className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Последний экспорт</span>
+              {/* Cloud Backup Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
+                <div className="rounded-xl bg-canvas border border-line p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="text-sm font-medium text-ink flex items-center gap-2">
+                      <Cloud className="w-4 h-4 text-sky-400" />
+                      Восстановить из облака
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Заменяет текущие данные сохранённой резервной копией из облака (требуется вход через Google).
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={cloudAction !== null || !firebaseUser}
+                      onClick={handleRestoreCloudBackup}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {cloudAction === 'restore' ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-accent-hover" />
+                      ) : (
+                        <Cloud className="w-4 h-4 text-accent-hover" />
+                      )}
+                      Восстановить бэкап
+                    </button>
+                  </div>
                 </div>
 
-                <div className="min-h-[20px] flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 text-sm font-mono-nums">
-                  {lastExport ? (
-                    <>
-                      <span className="truncate text-ink-muted">
-                        {lastExport.fileName}
+                <div className="rounded-xl bg-canvas border border-line p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="text-sm font-medium text-ink flex items-center gap-2">
+                      <RefreshCw className="w-4 h-4 text-emerald-400" />
+                      Обновить бэкап в облаке
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Сохраняет копию раз в неделю автоматически или вручную (требуется вход через Google).
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <button
+                      type="button"
+                      disabled={cloudAction !== null || !firebaseUser}
+                      onClick={handleUpdateCloudBackup}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {cloudAction === 'update' ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-accent-hover" />
+                      ) : (
+                        <RefreshCw className="w-4 h-4 text-emerald-400" />
+                      )}
+                      Обновить бэкап
+                    </button>
+                    {cloudBackupTimestamp && (
+                      <span className="text-xs text-ink-muted font-mono-nums">
+                        {cloudBackupTimestamp}
                       </span>
-                      <span className="whitespace-nowrap shrink-0 self-end sm:self-auto text-ink-muted">
-                        {lastExport.formattedDate}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-ink-subtle">
-                      Экспорт ещё не выполнялся
-                    </span>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
 
               {/* Account Summary */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl bg-canvas border border-line px-4 py-3">
-                  <div className="text-[11px] text-ink-muted">Всего круток</div>
-                  <div className="text-base font-semibold font-mono-nums text-ink mt-0.5">
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-ink-muted min-w-0">Всего круток</div>
+                  <div className="text-base font-semibold font-mono-nums text-ink shrink-0">
                     {accountSummary.totalPulls}
                   </div>
                 </div>
-                <div className="rounded-xl bg-canvas border border-line px-4 py-3">
-                  <div className="text-[11px] text-ink-muted">Выпало 5★</div>
-                  <div className="text-base font-semibold font-mono-nums text-accent-hover mt-0.5">
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-ink-muted min-w-0">Выпало 5★</div>
+                  <div className="text-base font-semibold font-mono-nums text-accent-hover shrink-0">
                     {accountSummary.total5}
                   </div>
                 </div>
-                <div className="rounded-xl bg-canvas border border-line px-4 py-3">
-                  <div className="text-[11px] text-ink-muted">Выпало 4★</div>
-                  <div className="text-base font-semibold font-mono-nums text-rarity-4 mt-0.5">
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-ink-muted min-w-0">Выпало 4★</div>
+                  <div className="text-base font-semibold font-mono-nums text-rarity-4 shrink-0">
                     {accountSummary.total4}
                   </div>
                 </div>
-                <div className="rounded-xl bg-canvas border border-line px-4 py-3">
-                  <div className="text-[11px] text-ink-muted">Своих в каталоге</div>
-                  <div className="text-base font-semibold font-mono-nums text-sky-300 mt-0.5">
+                <div className="rounded-xl bg-canvas border border-line px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-ink-muted min-w-0">Своих в каталоге</div>
+                  <div className="text-base font-semibold font-mono-nums text-sky-300 shrink-0">
                     {customCatalog.customItems.length}
                   </div>
                 </div>
               </div>
 
-              {/* Demo & Danger Zone */}
+              {/* Danger Zone (Clear All) */}
               <div className="rounded-xl bg-canvas border border-line p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="text-sm font-medium text-ink">
-                    Тестовые данные и сброс
+                    Сброс данных
                   </div>
                   <p className="text-xs text-ink-muted">
-                    Можно загрузить пример с реалистичными крутками для проверки оболочки или полностью очистить всё.
+                    Полная очистка всех записей круток и настроек каталога.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onLoadDemo();
-                      setStatusMessage('Демо-данные загружены во все 5 баннеров.');
-                    }}
-                    className="px-3 py-2 rounded-lg bg-control text-xs font-medium text-ink hover:bg-control-hover cursor-pointer"
-                  >
-                    Загрузить пример
-                  </button>
-
                   {!confirmClear ? (
                     <button
                       type="button"

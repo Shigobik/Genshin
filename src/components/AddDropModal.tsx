@@ -11,6 +11,7 @@ import {
   CatalogIcon,
   ItemMetaLine,
   KindFilterToggle,
+  ModalCloseButton,
   NumberInput,
   RankFilterToggle,
   SplitActionButton,
@@ -481,14 +482,7 @@ export function AddDropModal({
                 : `4★: ${activeStat?.pity4Now ?? 0} / ${bannerMeta.hardPity4} · 5★: ${activeStat?.pity5Now ?? 0} / ${bannerMeta.hardPity5}`}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть"
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} className="shrink-0" />
         </div>
 
         {/* Body */}

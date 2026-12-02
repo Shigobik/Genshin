@@ -10,7 +10,7 @@ import {
   type WheelEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import type { CatalogItem } from '../types/wish';
 
 /* -------------------------------------------------------------------------- */
@@ -467,6 +467,29 @@ export function ShowMoreButton({
   return <div className="pt-1 text-center">{button}</div>;
 }
 
+interface ModalCloseButtonProps {
+  onClick: () => void;
+  ariaLabel?: string;
+  className?: string;
+}
+
+export function ModalCloseButton({
+  onClick,
+  ariaLabel = 'Закрыть',
+  className = '',
+}: ModalCloseButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className={`p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-control transition-colors cursor-pointer shrink-0 ${className}`}
+    >
+      <X className="w-4 h-4" />
+    </button>
+  );
+}
+
 export type SplitButtonTone = 'emerald' | 'rose';
 
 interface SplitButtonSide {
@@ -549,129 +572,142 @@ export function SearchInput({
   );
 }
 
-interface RankFilterToggleProps {
-  value: 'all' | 5 | 4;
-  onChange: (value: 'all' | 5 | 4) => void;
-  surface?: 'page' | 'modal';
+export interface SegmentedToggleOption<T extends string | number> {
+  key: T;
+  label: ReactNode;
+  activeClassName?: string;
 }
+
+interface SegmentedToggleProps<T extends string | number> {
+  value: T;
+  onChange: (value: T) => void;
+  options: ReadonlyArray<SegmentedToggleOption<T>>;
+  surface?: 'page' | 'modal';
+  size?: 'md' | 'lg';
+  fullWidth?: boolean;
+  disabled?: boolean;
+  ariaLabel?: string;
+  className?: string;
+}
+
+export function SegmentedToggle<T extends string | number>({
+  value,
+  onChange,
+  options,
+  surface = 'page',
+  size = 'md',
+  fullWidth = false,
+  disabled = false,
+  ariaLabel,
+  className = '',
+}: SegmentedToggleProps<T>) {
+  const bgClass = surface === 'modal' ? 'bg-canvas' : 'bg-surface';
+  const heightClass = size === 'lg' ? 'h-11' : 'h-10';
+  const padClass = size === 'lg' ? 'px-3.5' : 'px-3';
+  const layoutClass = fullWidth ? 'flex w-full' : 'inline-flex shrink-0';
+
+  return (
+    <div
+      role={ariaLabel ? 'group' : undefined}
+      aria-label={ariaLabel}
+      className={`${layoutClass} items-center gap-1 p-1 ${heightClass} rounded-lg ${bgClass} border border-line ${className}`}
+    >
+      {options.map((opt) => {
+        const isActive = value === opt.key;
+        return (
+          <button
+            key={String(opt.key)}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(opt.key)}
+            className={`h-full inline-flex items-center justify-center gap-1.5 ${
+              fullWidth ? 'flex-1 min-w-0' : 'shrink-0'
+            } ${padClass} rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              isActive
+                ? opt.activeClassName ?? 'bg-control text-ink'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const RANK_FILTER_OPTIONS = [
+  { key: 'all', label: 'Все' },
+  { key: 5, label: '5★' },
+  { key: 4, label: '4★' },
+] as const;
+
+const KIND_FILTER_OPTIONS = [
+  { key: 'all', label: 'Все' },
+  { key: 'character', label: 'Персонаж' },
+  { key: 'weapon', label: 'Оружие' },
+] as const;
+
+const STANDARD_FILTER_OPTIONS = [
+  { key: 'all', label: 'Все' },
+  { key: 'event', label: 'Ивентовые' },
+  { key: 'standard', label: 'Стандартные' },
+] as const;
 
 export function RankFilterToggle({
   value,
   onChange,
   surface = 'page',
-}: RankFilterToggleProps) {
-  const bgClass = surface === 'modal' ? 'bg-canvas' : 'bg-surface';
-  const padClass = surface === 'modal' ? 'px-2.5' : 'px-3';
-
-  return (
-    <div
-      className={`inline-flex items-center gap-1 p-1 rounded-lg ${bgClass} border border-line shrink-0`}
-    >
-      {(
-        [
-          { key: 'all', label: 'Все' },
-          { key: 5, label: '5★' },
-          { key: 4, label: '4★' },
-        ] as const
-      ).map((f) => (
-        <button
-          key={String(f.key)}
-          type="button"
-          onClick={() => onChange(f.key)}
-          className={`${padClass} py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-            value === f.key
-              ? 'bg-control text-ink'
-              : 'text-ink-muted hover:text-ink'
-          }`}
-        >
-          {f.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-interface KindFilterToggleProps {
-  value: 'all' | 'character' | 'weapon';
-  onChange: (value: 'all' | 'character' | 'weapon') => void;
+}: {
+  value: 'all' | 5 | 4;
+  onChange: (value: 'all' | 5 | 4) => void;
   surface?: 'page' | 'modal';
+}) {
+  return (
+    <SegmentedToggle
+      value={value}
+      onChange={onChange}
+      options={RANK_FILTER_OPTIONS}
+      surface={surface}
+    />
+  );
 }
 
 export function KindFilterToggle({
   value,
   onChange,
   surface = 'page',
-}: KindFilterToggleProps) {
-  const bgClass = surface === 'modal' ? 'bg-canvas' : 'bg-surface';
-  const padClass = surface === 'modal' ? 'px-2.5' : 'px-3';
-
-  return (
-    <div
-      className={`inline-flex items-center gap-1 p-1 rounded-lg ${bgClass} border border-line shrink-0`}
-    >
-      {(
-        [
-          { key: 'all', label: 'Все' },
-          { key: 'character', label: 'Персонаж' },
-          { key: 'weapon', label: 'Оружие' },
-        ] as const
-      ).map((k) => (
-        <button
-          key={k.key}
-          type="button"
-          onClick={() => onChange(k.key)}
-          className={`${padClass} py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-            value === k.key
-              ? 'bg-control text-ink'
-              : 'text-ink-muted hover:text-ink'
-          }`}
-        >
-          {k.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-interface StandardFilterToggleProps {
-  value: 'all' | 'event' | 'standard';
-  onChange: (value: 'all' | 'event' | 'standard') => void;
+}: {
+  value: 'all' | 'character' | 'weapon';
+  onChange: (value: 'all' | 'character' | 'weapon') => void;
   surface?: 'page' | 'modal';
+}) {
+  return (
+    <SegmentedToggle
+      value={value}
+      onChange={onChange}
+      options={KIND_FILTER_OPTIONS}
+      surface={surface}
+    />
+  );
 }
 
 export function StandardFilterToggle({
   value,
   onChange,
   surface = 'page',
-}: StandardFilterToggleProps) {
-  const bgClass = surface === 'modal' ? 'bg-canvas' : 'bg-surface';
-  const padClass = surface === 'modal' ? 'px-2.5' : 'px-3';
-
+}: {
+  value: 'all' | 'event' | 'standard';
+  onChange: (value: 'all' | 'event' | 'standard') => void;
+  surface?: 'page' | 'modal';
+}) {
   return (
-    <div
-      className={`inline-flex items-center gap-1 p-1 rounded-lg ${bgClass} border border-line shrink-0`}
-    >
-      {(
-        [
-          { key: 'all', label: 'Все' },
-          { key: 'event', label: 'Ивентовые' },
-          { key: 'standard', label: 'Стандартные' },
-        ] as const
-      ).map((opt) => (
-        <button
-          key={opt.key}
-          type="button"
-          onClick={() => onChange(opt.key)}
-          className={`${padClass} py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-            value === opt.key
-              ? 'bg-control text-ink'
-              : 'text-ink-muted hover:text-ink'
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedToggle
+      value={value}
+      onChange={onChange}
+      options={STANDARD_FILTER_OPTIONS}
+      surface={surface}
+    />
   );
 }
 

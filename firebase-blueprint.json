@@ -51,6 +51,24 @@
         "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
       },
       "required": ["customItems", "iconOverrides", "itemOverrides", "ignoredSyncIds", "updatedAt"]
+    },
+    "CloudBackup": {
+      "title": "CloudBackup",
+      "description": "Cloud backup snapshot of all banners and custom catalog settings",
+      "type": "object",
+      "properties": {
+        "version": { "type": "integer" },
+        "exportedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "banners": {
+          "type": "object",
+          "description": "Map of bannerId to drops and emptyPulls"
+        },
+        "customCatalog": {
+          "type": "object",
+          "description": "Custom items, icon overrides, item overrides, and ignoredSyncIds"
+        }
+      },
+      "required": ["version", "exportedAt", "banners", "customCatalog"]
     }
   },
   "firestore": {
@@ -65,6 +83,10 @@
     "/users/{userId}/settings/{settingId}": {
       "schema": { "$ref": "#/entities/CatalogSettings" },
       "description": "User's custom catalog items and icon settings (catalog doc)"
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackup" },
+      "description": "User's cloud backup snapshot (weekly doc)"
     }
   }
 }

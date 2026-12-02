@@ -79,6 +79,34 @@ service cloud.firestore {
         && data.updatedAt.size() <= 64;
     }
 
+    function isValidCloudBackup(data) {
+      return data is map
+        && data.keys().hasAll(['version', 'exportedAt', 'banners', 'customCatalog'])
+        && data.keys().hasOnly(['version', 'exportedAt', 'banners', 'customCatalog'])
+        && data.version is int
+        && data.version == 1
+        && data.exportedAt is string
+        && data.exportedAt.size() > 0
+        && data.exportedAt.size() <= 64
+        && data.banners is map
+        && data.banners.keys().hasAll(['character', 'weapon', 'standard', 'chronicled', 'beginner'])
+        && data.banners.keys().hasOnly(['character', 'weapon', 'standard', 'chronicled', 'beginner'])
+        && data.customCatalog is map
+        && data.customCatalog.keys().hasAll(['customItems', 'iconOverrides', 'itemOverrides', 'ignoredSyncIds'])
+        && data.customCatalog.keys().hasOnly(['customItems', 'iconOverrides', 'itemOverrides', 'ignoredSyncIds', 'updatedAt'])
+        && data.customCatalog.customItems is list
+        && data.customCatalog.customItems.size() <= 500
+        && (data.customCatalog.customItems.size() == 0 || data.customCatalog.customItems[0] is map)
+        && data.customCatalog.iconOverrides is map
+        && data.customCatalog.iconOverrides.size() <= 500
+        && data.customCatalog.itemOverrides is map
+        && data.customCatalog.itemOverrides.size() <= 1000
+        && data.customCatalog.ignoredSyncIds is list
+        && data.customCatalog.ignoredSyncIds.size() <= 1000
+        && (data.customCatalog.ignoredSyncIds.size() == 0 || data.customCatalog.ignoredSyncIds[0] is string)
+        && (!('updatedAt' in data.customCatalog) || (data.customCatalog.updatedAt is string && data.customCatalog.updatedAt.size() <= 64));
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;
@@ -134,6 +162,31 @@ service cloud.firestore {
           && settingId == 'catalog'
           && isValidCatalogSettings(incoming())
           && incoming().diff(existing()).affectedKeys().hasOnly(['customItems', 'iconOverrides', 'itemOverrides', 'ignoredSyncIds', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if false;
+      }
+
+      match /backups/{backupId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(backupId)
+          && backupId == 'weekly';
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(backupId)
+          && backupId == 'weekly'
+          && isValidCloudBackup(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId)
+          && isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(backupId)
+          && backupId == 'weekly'
+          && isValidCloudBackup(incoming())
+          && incoming().version == existing().version
+          && incoming().diff(existing()).affectedKeys().hasOnly(['version', 'exportedAt', 'banners', 'customCatalog'])
           && exists(/databases/$(database)/documents/users/$(userId));
         allow delete: if false;
       }

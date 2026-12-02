@@ -12,7 +12,7 @@ import {
   normalizeNameKey,
   supportsRateUpTracking,
 } from '../utils/wishCalculator';
-import { CatalogIcon, ItemMetaLine, SearchInput } from './UiControls';
+import { CatalogIcon, ItemMetaLine, SearchInput, SegmentedToggle } from './UiControls';
 
 interface StatisticsViewProps {
   bannerStats: Record<BannerId, ComputedBannerStats>;
@@ -683,34 +683,18 @@ export function StatisticsView({ bannerStats }: StatisticsViewProps) {
               placeholder="Поиск..."
             />
 
-            <div
-              className="inline-flex items-center gap-1 p-1 h-10 rounded-lg bg-canvas border border-line shrink-0 self-start sm:self-auto"
-              role="group"
-              aria-label="Сортировка"
-            >
-              <button
-                type="button"
-                onClick={() => setSortBy('count-desc')}
-                className={`h-full px-3 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  sortBy === 'count-desc'
-                    ? 'bg-control text-ink'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                По количеству
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortBy('name-asc')}
-                className={`h-full px-3 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  sortBy === 'name-asc'
-                    ? 'bg-control text-ink'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                По алфавиту
-              </button>
-            </div>
+            <SegmentedToggle
+              size="md"
+              surface="modal"
+              ariaLabel="Сортировка"
+              className="self-start sm:self-auto"
+              value={sortBy}
+              onChange={setSortBy}
+              options={[
+                { key: 'count-desc', label: 'По количеству' },
+                { key: 'name-asc', label: 'По алфавиту' },
+              ]}
+            />
           </div>
 
           {/* 2-Column Header */}

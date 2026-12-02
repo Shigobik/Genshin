@@ -124,6 +124,109 @@ export function createEmptyCustomCatalog(): CustomCatalogStore {
   };
 }
 
+export function normalizeBannerState(raw: unknown): BannerState {
+  if (!raw || typeof raw !== 'object') {
+    return { drops: [], emptyPulls: 0 };
+  }
+  const obj = raw as Partial<BannerState>;
+  const drops: DropEvent[] = Array.isArray(obj.drops)
+    ? obj.drops
+        .filter(
+          (d): d is DropEvent =>
+            Boolean(d) &&
+            typeof d === 'object' &&
+            typeof d.id === 'string' &&
+            typeof d.itemId === 'string'
+        )
+        .slice(0, 5000)
+        .map((d) => ({
+          id: d.id,
+          itemId: d.itemId,
+          step: Math.max(1, Math.round(Number(d.step) || 1)),
+          ...(typeof d.note === 'string' && d.note.length > 0 ? { note: d.note } : {}),
+          createdAt: typeof d.createdAt === 'number' && Number.isFinite(d.createdAt) ? d.createdAt : 0,
+        }))
+    : [];
+  const emptyPulls = Math.max(0, Math.min(1000, Math.round(Number(obj.emptyPulls) || 0)));
+  return { drops, emptyPulls };
+}
+
+export function normalizeBannersStore(raw: unknown): BannersStore {
+  const result = createEmptyBannersStore();
+  if (!raw || typeof raw !== 'object') return result;
+  const obj = raw as Partial<Record<BannerId, unknown>>;
+  for (const id of BANNER_ORDER) {
+    if (obj[id]) {
+      result[id] = normalizeBannerState(obj[id]);
+    }
+  }
+  return result;
+}
+
+export function normalizeCustomCatalog(raw: unknown): CustomCatalogStore {
+  if (!raw || typeof raw !== 'object') return createEmptyCustomCatalog();
+  const obj = raw as Partial<CustomCatalogStore>;
+  const customItems = Array.isArray(obj.customItems)
+    ? obj.customItems
+        .filter(
+          (item): item is CatalogItem =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            typeof item.id === 'string' &&
+            typeof item.name === 'string'
+        )
+        .slice(0, 500)
+    : [];
+  const iconOverrides =
+    obj.iconOverrides && typeof obj.iconOverrides === 'object' && !Array.isArray(obj.iconOverrides)
+      ? obj.iconOverrides
+      : {};
+  const itemOverrides =
+    obj.itemOverrides && typeof obj.itemOverrides === 'object' && !Array.isArray(obj.itemOverrides)
+      ? obj.itemOverrides
+      : {};
+  const ignoredSyncIds = Array.isArray(obj.ignoredSyncIds)
+    ? obj.ignoredSyncIds.filter((id): id is string => typeof id === 'string').slice(0, 1000)
+    : [];
+
+  return {
+    customItems,
+    iconOverrides,
+    itemOverrides,
+    ignoredSyncIds,
+  };
+}
+
+export function hasAnyWishOrCatalogData(
+  banners: BannersStore,
+  customCatalog: CustomCatalogStore
+): boolean {
+  return (
+    BANNER_ORDER.some(
+      (id) => banners[id].drops.length > 0 || banners[id].emptyPulls > 0
+    ) ||
+    customCatalog.customItems.length > 0 ||
+    Object.keys(customCatalog.iconOverrides).length > 0 ||
+    Object.keys(customCatalog.itemOverrides ?? {}).length > 0 ||
+    (customCatalog.ignoredSyncIds?.length ?? 0) > 0
+  );
+}
+
+export function formatRuDateTime(
+  value: string | number | Date,
+  options?: { withYear?: boolean }
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    ...(options?.withYear === false ? {} : { year: 'numeric' }),
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function normalizeNameKey(value: string): string {
   return value
     .toLowerCase()

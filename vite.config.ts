@@ -11,6 +11,7 @@ const pkg = JSON.parse(
 export default defineConfig(() => {
   return {
     base: '/Genshin/',
+    publicDir: false as const,
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version || '1.0.0'),
     },
