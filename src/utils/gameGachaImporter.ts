@@ -1,3 +1,65 @@
+import type {
+  BannerId,
+  CatalogItem,
+  DropEvent,
+} from '../types/wish';
+import { normalizeNameKey } from './wishCalculator';
+
+export const POWERSHELL_COMMAND =
+  '\' \' | Set-Clipboard; Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex "&{$((New-Object System.Net.WebClient).DownloadString(\'https://github.com\'))} global"; if ((Get-Clipboard -ErrorAction SilentlyContinue) -match \'getGachaLog.+authkey=\') { exit }';
+
+export interface RawGamePull {
+  uid: string;
+  gacha_type: string;
+  item_id: string;
+  count: string;
+  time: string;
+  name: string;
+  lang: string;
+  item_type: string;
+  rank_type: string;
+  id: string;
+}
+
+export const GACHA_BANNER_CONFIG: Record<
+  BannerId,
+  { gachaType: string; label: string }
+> = {
+  character: { gachaType: '301', label: 'Молитва события персонажа' },
+  weapon: { gachaType: '302', label: 'Молитва события оружия' },
+  standard: { gachaType: '200', label: 'Стандартная молитва' },
+  chronicled: { gachaType: '500', label: 'Молитва хроник' },
+  beginner: { gachaType: '100', label: 'Молитва новичка' },
+};
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('Загрузка отменена'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error('Загрузка отменена'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function comparePullIds(a: string, b: string): number {
+  if (a.length !== b.length) return a.length - b.length;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+export interface FetchBannerPullsResult {
+  pulls: RawGamePull[];
+  stoppedEarly: boolean;
+}
+
 function buildHoyoGachaUrl(
   authUrl: string,
   gachaType: string,
@@ -45,10 +107,9 @@ async function fetchViaCorsProxy(
   targetUrl: string,
   signal?: AbortSignal
 ): Promise<{ retcode?: number; message?: string; data?: { list?: RawGamePull[] } }> {
-  // Список прокси: если один недоступен, автоматически пробуем следующий
   const proxies = [
-    (url: string) => `https://corsproxy.io{encodeURIComponent(url)}`,
-    (url: string) => `https://allorigins.win{encodeURIComponent(url)}`,
+    (url: string) => 'https://corsproxy.io' + encodeURIComponent(url),
+    (url: string) => 'https://allorigins.win' + encodeURIComponent(url),
   ];
 
   let lastError: Error | null = null;
@@ -94,7 +155,6 @@ export async function fetchBannerPullsFromApi(
   let hasMore = true;
   let stoppedEarly = false;
 
-  // Запоминаем, что локальный /api недоступен (404/405 на GitHub Pages), чтобы не тратить время на каждой странице
   let useProxyDirectly = false;
 
   while (hasMore) {
@@ -125,7 +185,6 @@ export async function fetchBannerPullsFromApi(
           });
 
           if (res.status === 404 || res.status === 405) {
-            // Статический хостинг (GitHub Pages) — переключаемся на прокси
             useProxyDirectly = true;
           } else if (!res.ok) {
             const errJson = (await res.json().catch(() => ({}))) as { error?: string };
@@ -215,3 +274,62 @@ export async function fetchBannerPullsFromApi(
 
   return { pulls: allPulls, stoppedEarly };
 }
+
+export interface ProcessedBannerImportResult {
+  bannerId: BannerId;
+  totalPullsCount: number;
+  parsedDropsCount: number;
+  newDrops: DropEvent[];
+  finalDrops: DropEvent[];
+  finalEmptyPulls: number;
+  newCustomItems: CatalogItem[];
+  matchedExisting: boolean;
+  stoppedEarly?: boolean;
+}
+
+export function processGameBannerDrops(
+  bannerId: BannerId,
+  rawPulls: RawGamePull[],
+  catalogMap: Map<string, CatalogItem>,
+  existingDrops: DropEvent[],
+  existingEmptyPulls: number,
+  mode: 'append' | 'replace',
+  stoppedEarly = false
+): ProcessedBannerImportResult {
+  const sortedPulls = [...rawPulls].sort((a, b) => comparePullIds(a.id, b.id));
+
+  const parsedDrops: Array<{
+    drop: DropEvent;
+    gamePull: RawGamePull;
+  }> = [];
+
+  const newCustomItems: CatalogItem[] = [];
+  const knownCustomIds = new Set<string>();
+
+  let stepCounter = 0;
+  for (const pull of sortedPulls) {
+    stepCounter += 1;
+    const rank = Number(pull.rank_type) || 3;
+    if (rank >= 4) {
+      const q = normalizeNameKey(pull.name);
+      let catalogItem: CatalogItem | undefined;
+      for (const item of catalogMap.values()) {
+        if (
+          normalizeNameKey(item.name) === q ||
+          (item.aliases && item.aliases.some((a) => normalizeNameKey(a) === q))
+        ) {
+          catalogItem = item;
+          break;
+        }
+      }
+
+      let itemId: string;
+      if (catalogItem) {
+        itemId = catalogItem.id;
+      } else {
+        itemId = `custom:${pull.name}`;
+        if (!knownCustomIds.has(itemId) && !catalogMap.has(itemId)) {
+          knownCustomIds.add(itemId);
+          newCustomItems.push({
+            id: itemId,
+            name: pull.name,
