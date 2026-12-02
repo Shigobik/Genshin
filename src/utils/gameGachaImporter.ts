@@ -1,21 +1,12 @@
-import type { BannerId, CatalogItem, DropEvent } from '../types/wish';
+import type {
+  BannerId,
+  CatalogItem,
+  DropEvent,
+} from '../types/wish';
 import { normalizeNameKey } from './wishCalculator';
 
-// Список публичных CORS-прокси (можно переключать в настройках)
-const CORS_PROXIES = [
-  'https://corsproxy.io/?',
-  'https://allorigins.win/raw?url=',
-] as const;
-
-// Какой прокси использовать сейчас — можно вынести в настройки пользователя
-let currentProxyIndex = 0;
-
-function getCorsProxyUrl(targetUrl: string): string {
-  const proxy = CORS_PROXIES[currentProxyIndex];
-  return proxy.startsWith('https://corsproxy.io')
-    ? `${proxy}${encodeURIComponent(targetUrl)}`
-    : `${proxy}${encodeURIComponent(targetUrl)}`;
-}
+export const POWERSHELL_COMMAND =
+  '\' \' | Set-Clipboard; Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex "&{$((New-Object System.Net.WebClient).DownloadString(\'https://gist.github.com/MadeBaruna/1d75c1d37d19eca71591ec8a31178235/raw/getlink.ps1\'))} global"; if ((Get-Clipboard -ErrorAction SilentlyContinue) -match \'getGachaLog.+authkey=\') { exit }';
 
 export interface RawGamePull {
   uid: string;
@@ -35,7 +26,7 @@ export const GACHA_BANNER_CONFIG: Record<
   { gachaType: string; label: string }
 > = {
   character: { gachaType: '301', label: 'Молитва события персонажа' },
-  weapon: { gachaType: '302', label: 'label: Молитва события оружия' },
+  weapon: { gachaType: '302', label: 'Молитва события оружия' },
   standard: { gachaType: '200', label: 'Стандартная молитва' },
   chronicled: { gachaType: '500', label: 'Молитва хроник' },
   beginner: { gachaType: '100', label: 'Молитва новичка' },
@@ -69,10 +60,6 @@ export interface FetchBannerPullsResult {
   stoppedEarly: boolean;
 }
 
-/**
- * Загружает историю молитв напрямую из HoYoverse через CORS-прокси.
- * Работает в браузере на GitHub Pages без вашего сервера.
- */
 export async function fetchBannerPullsFromApi(
   authUrl: string,
   gachaType: string,
@@ -80,45 +67,9 @@ export async function fetchBannerPullsFromApi(
   signal?: AbortSignal,
   stopAtPullId?: string
 ): Promise<FetchBannerPullsResult> {
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(authUrl.trim());
-  } catch {
-    throw new Error('Некорректная ссылка на историю молитв');
-  }
-
-  const host = parsedUrl.hostname.toLowerCase();
-  const isHoyoverseHost =
-    host === 'hoyoverse.com' ||
-    host.endsWith('.hoyoverse.com') ||
-    host === 'mihoyo.com' ||
-    host.endsWith('.mihoyo.com');
-
-  if (parsedUrl.protocol !== 'https:' || !isHoyoverseHost) {
-    throw new Error(
-      'Ссылка должна вести по HTTPS на официальные серверы игры (hoyoverse.com или mihoyo.com)'
-    );
-  }
-
-  // Допустимые пути эндпоинта истории молитв
-  const allowedPaths = ['/event/gacha_info/api/getGachaLog', '/gacha_info/api/getGachaLog'];
-  let targetEndpoint: string;
-  if (allowedPaths.includes(parsedUrl.pathname)) {
-    targetEndpoint = `${parsedUrl.origin}${parsedUrl.pathname}`;
-  } else {
-    const isMihoyo = host === 'mihoyo.com' || host.endsWith('.mihoyo.com');
-    targetEndpoint = isMihoyo
-      ? 'https://public-operation-hk4e.mihoyo.com/gacha_info/api/getGachaLog'
-      : 'https://public-operation-hk4e.hoyoverse.com/gacha_info/api/getGachaLog';
-  }
-
-  const allowedGachaTypes = new Set(['100', '200', '301', '302', '400', '500']);
-  const safePage = Math.max(1, Math.min(500, Math.floor(Number(gachaType ? 1 : 1))));
-  const safeSize = 20;
-  let endId = '0';
-
   const allPulls: RawGamePull[] = [];
   let page = 1;
+  let endId = '0';
   let hasMore = true;
   let stoppedEarly = false;
 
@@ -127,46 +78,52 @@ export async function fetchBannerPullsFromApi(
 
     onProgress?.({ page, totalFetched: allPulls.length });
 
-    const queryParams = new URLSearchParams(parsedUrl.search);
-    if (gachaType && allowedGachaTypes.has(String(gachaType))) {
-      queryParams.set('gacha_type', String(gachaType));
-    }
-    queryParams.set('page', String(page));
-    queryParams.set('size', String(safeSize));
-    queryParams.set('end_id', endId);
-    if (!queryParams.has('lang')) queryParams.set('lang', 'ru-ru');
+    let json: {
+      retcode?: number;
+      message?: string;
+      data?: { list?: RawGamePull[] };
+    } | null = null;
 
-    const fullUrl = `${targetEndpoint}?${queryParams.toString()}`;
-    const proxiedUrl = getCorsProxyUrl(fullUrl);
-
-    let json: any = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await fetch(proxiedUrl, {
-        method: 'GET',
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          Accept: 'application/json',
-        },
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const res = await fetch('/api/gacha-log/page', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authUrl,
+          gachaType,
+          page,
+          size: 20,
+          endId,
+        }),
         signal,
       });
 
       if (!res.ok) {
-        // Если прокси вернул ошибку, попробуем следующий прокси
-        if (attempt === 2) {
+        if (res.status === 404) {
           throw new Error(
-            `Не удалось получить данные через прокси (HTTP ${res.status}). Попробуйте позже или смените прокси в настройках.`
+            'Сервер импорта недоступен (HTTP 404). Прямой импорт из игры работает только при запущенном сервере приложения.'
           );
         }
-        currentProxyIndex = (currentProxyIndex + 1) % CORS_PROXIES.length;
-        continue;
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `Ошибка сервера: HTTP ${res.status}`);
       }
 
-      json = await res.json();
+      json = (await res.json()) as {
+        retcode?: number;
+        message?: string;
+        data?: { list?: RawGamePull[] };
+      };
+
+      if (json.retcode === -110 && attempt < 2) {
+        await sleep(1200 * (attempt + 1), signal);
+        continue;
+      }
       break;
     }
 
-    if (!json) throw new Error('Пустой ответ от сервера игры');
+    if (!json) {
+      throw new Error('Пустой ответ от сервера игры');
+    }
 
     if (json.retcode !== 0 && json.retcode !== undefined) {
       if (json.retcode === -100) {
@@ -180,8 +137,7 @@ export async function fetchBannerPullsFromApi(
         );
       }
       if (json.retcode === -110) {
-        await sleep(1200 * (attempt + 1), signal);
-        continue;
+        throw new Error('Слишком частые запросы к серверу игры. Подождите пару секунд и повторите.');
       }
       throw new Error(json.message || `Ошибка сервера игры (код ${json.retcode})`);
     }
@@ -215,7 +171,7 @@ export async function fetchBannerPullsFromApi(
     endId = list[list.length - 1].id;
     page += 1;
 
-    if (list.length < safeSize) {
+    if (list.length < 20) {
       hasMore = false;
       break;
     }
@@ -224,6 +180,18 @@ export async function fetchBannerPullsFromApi(
   }
 
   return { pulls: allPulls, stoppedEarly };
+}
+
+export interface ProcessedBannerImportResult {
+  bannerId: BannerId;
+  totalPullsCount: number;
+  parsedDropsCount: number;
+  newDrops: DropEvent[];
+  finalDrops: DropEvent[];
+  finalEmptyPulls: number;
+  newCustomItems: CatalogItem[];
+  matchedExisting: boolean;
+  stoppedEarly?: boolean;
 }
 
 export function processGameBannerDrops(
