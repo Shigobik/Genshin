@@ -10,7 +10,7 @@ import {
   type WheelEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown, Search, X } from 'lucide-react';
 import type { BannerDropResult, CatalogItem } from '../types/wish';
 
 /* -------------------------------------------------------------------------- */
@@ -1068,6 +1068,102 @@ export function GameCurrencyIcon({
       onError={() => setSourceStage((s) => s + 1)}
       className={`shrink-0 object-contain select-none ${CURRENCY_ICON_SIZES[size]} ${className}`}
     />
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Unified Status / Error Floating Notice Banner                              */
+/* -------------------------------------------------------------------------- */
+
+export type NoticeBannerTone = 'success' | 'error' | 'warning';
+
+export function NoticeBanner({
+  tone,
+  message,
+  onClose,
+  action,
+  autoDismissMs,
+  className = '',
+}: {
+  tone: NoticeBannerTone;
+  message: ReactNode;
+  onClose: () => void;
+  action?: {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+    icon?: ReactNode;
+  };
+  autoDismissMs?: number;
+  className?: string;
+}) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!autoDismissMs || autoDismissMs <= 0) return;
+    const timer = window.setTimeout(() => {
+      onCloseRef.current();
+    }, autoDismissMs);
+    return () => window.clearTimeout(timer);
+  }, [autoDismissMs, tone, message]);
+
+  const borderClass =
+    tone === 'error'
+      ? 'border-rose-500/40'
+      : tone === 'warning'
+        ? 'border-amber-500/35'
+        : 'border-emerald-500/35';
+
+  const bodyClass =
+    tone === 'error'
+      ? 'bg-rose-500/10 text-rose-200'
+      : tone === 'warning'
+        ? 'bg-amber-500/10 text-accent-text'
+        : 'bg-emerald-500/10 text-emerald-200';
+
+  return (
+    <div
+      role={tone === 'success' ? 'status' : 'alert'}
+      className={`w-full rounded-xl bg-surface shadow-2xl overflow-hidden border ${borderClass} ${className}`}
+    >
+      <div className={`px-4 py-2.5 text-xs flex items-center justify-between gap-3 ${bodyClass}`}>
+        <div className="flex items-center gap-2 min-w-0">
+          {tone === 'success' ? (
+            <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+          ) : (
+            <AlertCircle
+              className={`w-4 h-4 shrink-0 ${
+                tone === 'error' ? 'text-rose-400' : 'text-accent-hover'
+              }`}
+            />
+          )}
+          <span className="leading-snug">{message}</span>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          {action && (
+            <button
+              type="button"
+              onClick={action.onClick}
+              disabled={action.disabled}
+              className="inline-flex items-center gap-1 font-medium text-accent-hover hover:text-accent-text transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {action.icon}
+              <span>{action.label}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть уведомление"
+            className="p-1 -mr-1 rounded-md text-ink-muted hover:text-ink hover:bg-control/60 transition-colors shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

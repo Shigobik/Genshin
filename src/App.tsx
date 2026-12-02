@@ -44,6 +44,7 @@ import {
   ItemMetaLine,
   KindFilterToggle,
   NavTabs,
+  NoticeBanner,
   NumberInput,
   OutcomeBadge,
   RankFilterToggle,
@@ -1444,43 +1445,34 @@ export default function App() {
         </div>
 
         {cloudError && (
-          <div className="rounded-lg bg-surface border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-3">
-            <span>{cloudError}</span>
-            <div className="flex items-center gap-3 shrink-0">
-              {firebaseUser && (
-                <button
-                  type="button"
-                  onClick={handleManualCloudSync}
-                  disabled={cloudSyncing}
-                  className="inline-flex items-center gap-1 text-accent-hover hover:text-accent-text cursor-pointer disabled:opacity-50"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Повторить
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setCloudError(null)}
-                className="text-ink-muted hover:text-ink cursor-pointer"
-              >
-                Скрыть
-              </button>
-            </div>
-          </div>
+          <NoticeBanner
+            tone="error"
+            message={cloudError}
+            action={
+              firebaseUser
+                ? {
+                    label: 'Повторить',
+                    onClick: handleManualCloudSync,
+                    disabled: cloudSyncing,
+                    icon: <RotateCcw className="w-3.5 h-3.5" />,
+                  }
+                : undefined
+            }
+            onClose={() => setCloudError(null)}
+          />
         )}
 
         {catalogError && (
-          <div className="rounded-lg bg-surface border border-amber-500/30 px-4 py-2.5 text-xs text-accent-text flex items-center justify-between gap-3">
-            <span>{catalogError}</span>
-            <button
-              type="button"
-              onClick={() => setReloadNonce((n) => n + 1)}
-              className="inline-flex items-center gap-1 text-accent-hover hover:text-accent-text shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Обновить
-            </button>
-          </div>
+          <NoticeBanner
+            tone="warning"
+            message={catalogError}
+            action={{
+              label: 'Обновить',
+              onClick: () => setReloadNonce((n) => n + 1),
+              icon: <RotateCcw className="w-3.5 h-3.5" />,
+            }}
+            onClose={() => setCatalogError(null)}
+          />
         )}
 
         {activeTab === 'banners' && (
@@ -2051,6 +2043,8 @@ export default function App() {
             syncingItemId={syncingItemId}
             syncError={syncError}
             syncMessage={syncMessage}
+            onClearSyncError={() => setSyncError(null)}
+            onClearSyncMessage={() => setSyncMessage(null)}
             onSyncAllCatalog={handleSyncAllCatalog}
             onSyncOneItem={handleSyncOneItem}
             onToggleIgnoreSync={handleToggleIgnoreSync}

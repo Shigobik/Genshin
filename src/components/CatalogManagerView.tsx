@@ -19,6 +19,7 @@ import {
   ItemMetaLine,
   KindFilterToggle,
   ModalCloseButton,
+  NoticeBanner,
   RankFilterToggle,
   SearchInput,
   SegmentedToggle,
@@ -39,6 +40,8 @@ interface CatalogManagerViewProps {
   syncingItemId: string | null;
   syncError: string | null;
   syncMessage: string | null;
+  onClearSyncError: () => void;
+  onClearSyncMessage: () => void;
   onSyncAllCatalog: () => void;
   onSyncOneItem: (itemId: string) => void;
   onToggleIgnoreSync: (itemId: string) => void;
@@ -70,6 +73,8 @@ export function CatalogManagerView({
   syncingItemId,
   syncError,
   syncMessage,
+  onClearSyncError,
+  onClearSyncMessage,
   onSyncAllCatalog,
   onSyncOneItem,
   onToggleIgnoreSync,
@@ -264,15 +269,20 @@ export function CatalogManagerView({
       </section>
 
       {syncError && (
-        <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-200">
-          {syncError}
-        </div>
+        <NoticeBanner
+          tone="error"
+          message={syncError}
+          onClose={onClearSyncError}
+        />
       )}
 
       {syncMessage && !syncError && (
-        <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-4 py-2.5 text-xs text-emerald-200">
-          {syncMessage}
-        </div>
+        <NoticeBanner
+          tone="success"
+          message={syncMessage}
+          autoDismissMs={4000}
+          onClose={onClearSyncMessage}
+        />
       )}
 
       {/* Standardized Search & Three Unified Filters */}

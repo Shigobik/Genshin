@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   Check,
   ClipboardPaste,
   Cloud,
@@ -48,6 +47,7 @@ import {
   ItemMetaLine,
   ModalCloseButton,
   NavTabs,
+  NoticeBanner,
   NumberInput,
   SegmentedToggle,
   SelectField,
@@ -212,14 +212,6 @@ export function ImportBackupModal({
       setGameError(null);
     }
   }, [open, activeBannerId]);
-
-  useEffect(() => {
-    if (!statusMessage) return;
-    const timer = window.setTimeout(() => {
-      setStatusMessage(null);
-    }, 4000);
-    return () => window.clearTimeout(timer);
-  }, [statusMessage]);
 
   useEffect(() => {
     if (!open && abortControllerRef.current) {
@@ -681,38 +673,13 @@ export function ImportBackupModal({
     >
       <div className="relative w-full max-w-4xl">
         {activeNotice && (
-          <div
-            role={activeNotice.tone === 'error' ? 'alert' : 'status'}
-            className={`absolute left-0 right-0 bottom-full mb-2.5 z-10 w-full rounded-xl bg-surface shadow-2xl overflow-hidden border ${
-              activeNotice.tone === 'error'
-                ? 'border-rose-500/40'
-                : 'border-emerald-500/35'
-            }`}
-          >
-            <div
-              className={`px-4 py-2.5 text-xs flex items-center justify-between gap-3 ${
-                activeNotice.tone === 'error'
-                  ? 'bg-rose-500/10 text-rose-200'
-                  : 'bg-emerald-500/10 text-emerald-200'
-              }`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                {activeNotice.tone === 'error' ? (
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-                ) : (
-                  <Check className="w-4 h-4 shrink-0 text-emerald-400" />
-                )}
-                <span className="leading-snug">{activeNotice.text}</span>
-              </div>
-              <button
-                type="button"
-                onClick={activeNotice.onClose}
-                aria-label="Закрыть уведомление"
-                className="p-1 -mr-1 rounded-md text-ink-muted hover:text-ink hover:bg-control/60 transition-colors shrink-0 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+          <div className="absolute left-0 right-0 bottom-full mb-2.5 z-10 w-full">
+            <NoticeBanner
+              tone={activeNotice.tone}
+              message={activeNotice.text}
+              autoDismissMs={activeNotice.tone === 'success' ? 4000 : undefined}
+              onClose={activeNotice.onClose}
+            />
           </div>
         )}
 
