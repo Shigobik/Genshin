@@ -6,7 +6,7 @@ import type {
 import { normalizeNameKey } from './wishCalculator';
 
 export const POWERSHELL_COMMAND =
-  '\' \' | Set-Clipboard; Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex "&{$((New-Object System.Net.WebClient).DownloadString(\'https://github.com\'))} global"; if ((Get-Clipboard -ErrorAction SilentlyContinue) -match \'getGachaLog.+authkey=\') { exit }';
+  '\' \' | Set-Clipboard; Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex "&{$((New-Object System.Net.WebClient).DownloadString(\'https://gist.github.com/MadeBaruna/1d75c1d37d19eca71591ec8a31178235/raw/getlink.ps1\'))} global"; if ((Get-Clipboard -ErrorAction SilentlyContinue) -match \'getGachaLog.+authkey=\') { exit }';
 
 export interface RawGamePull {
   uid: string;
@@ -52,7 +52,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 
 function comparePullIds(a: string, b: string): number {
   if (a.length !== b.length) return a.length - b.length;
-  return a < b ? -1 : a > b ? 1 : 0;
+  return a.localeCompare(b);
 }
 
 export interface FetchBannerPullsResult {
@@ -60,87 +60,6 @@ export interface FetchBannerPullsResult {
   stoppedEarly: boolean;
 }
 
-function buildHoyoGachaUrl(
-  authUrl: string,
-  gachaType: string,
-  page: number,
-  size: number,
-  endId: string
-): string {
-  const parsedUrl = new URL(authUrl.trim());
-  const host = parsedUrl.hostname.toLowerCase();
-
-  const isHoyoverseHost =
-    host === 'hoyoverse.com' ||
-    host.endsWith('.hoyoverse.com') ||
-    host === 'mihoyo.com' ||
-    host.endsWith('.mihoyo.com');
-
-  if (parsedUrl.protocol !== 'https:' || !isHoyoverseHost) {
-    throw new Error(
-      'Ссылка должна вести по HTTPS на официальные серверы игры (hoyoverse.com или mihoyo.com).'
-    );
-  }
-
-  const allowedPaths = ['/event/gacha_info/api/getGachaLog', '/gacha_info/api/getGachaLog'];
-  let targetEndpoint: string;
-  if (allowedPaths.includes(parsedUrl.pathname)) {
-    targetEndpoint = `${parsedUrl.origin}${parsedUrl.pathname}`;
-  } else {
-    const isMihoyo = host === 'mihoyo.com' || host.endsWith('.mihoyo.com');
-    targetEndpoint = isMihoyo
-      ? 'https://' + '://mihoyo.com'
-      : 'https://' + '://hoyoverse.com';
-  }
-
-  const queryParams = new URLSearchParams(parsedUrl.search);
-  queryParams.set('gacha_type', String(gachaType));
-  queryParams.set('page', String(page));
-  queryParams.set('size', String(size));
-  queryParams.set('end_id', String(endId));
-  if (!queryParams.has('lang')) queryParams.set('lang', 'ru-ru');
-
-  return `${targetEndpoint}?${queryParams.toString()}`;
-}
-
-async function fetchViaCorsProxy(
-  targetUrl: string,
-  signal?: AbortSignal
-): Promise<{ retcode?: number; message?: string; data?: { list?: RawGamePull[] } }> {
-  const proxies = [
-    (url: string) => 'https://' + 'corsproxy.io/?url=' + encodeURIComponent(url),
-    (url: string) => 'https://' + 'api.allorigins.win/raw?url=' + encodeURIComponent(url),
-  ];
-
-  let lastError: Error | null = null;
-
-  for (const buildProxyUrl of proxies) {
-    if (signal?.aborted) throw new Error('Загрузка отменена');
-    try {
-      const res = await fetch(buildProxyUrl(targetUrl), {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal,
-      });
-
-      if (!res.ok) {
-        lastError = new Error(`Прокси вернул ошибку HTTP ${res.status}`);
-        continue;
-      }
-
-      const data = await res.json();
-      if (data && typeof data === 'object' && ('retcode' in data || 'data' in data)) {
-        return data;
-      }
-      lastError = new Error('Некорректный ответ от прокси-сервера');
-    } catch (err) {
-      if (signal?.aborted) throw new Error('Загрузка отменена');
-      lastError = err instanceof Error ? err : new Error('Ошибка сети при обращении к прокси');
-    }
-  }
-
-  throw lastError || new Error('Не удалось связаться с серверами игры через CORS-прокси.');
-}
 export async function fetchBannerPullsFromApi(
   authUrl: string,
   gachaType: string,
@@ -154,8 +73,6 @@ export async function fetchBannerPullsFromApi(
   let hasMore = true;
   let stoppedEarly = false;
 
-  let useProxyDirectly = false;
-
   while (hasMore) {
     if (signal?.aborted) throw new Error('Загрузка отменена');
 
@@ -168,45 +85,31 @@ export async function fetchBannerPullsFromApi(
     } | null = null;
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (!useProxyDirectly) {
-        try {
-          const res = await fetch('/api/gacha-log/page', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              authUrl,
-              gachaType,
-              page,
-              size: 20,
-              endId,
-            }),
-            signal,
-          });
+      const res = await fetch('/api/gacha-log/page', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authUrl,
+          gachaType,
+          page,
+          size: 20,
+          endId,
+        }),
+        signal,
+      });
 
-          if (res.status === 404 || res.status === 405) {
-            useProxyDirectly = true;
-          } else if (!res.ok) {
-            const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-            throw new Error(errJson.error || `Ошибка сервера: HTTP ${res.status}`);
-          } else {
-            json = await res.json();
-          }
-        } catch (err) {
-          if (signal?.aborted) throw new Error('Загрузка отменена');
-          if (!useProxyDirectly) {
-            useProxyDirectly = true;
-          } else {
-            throw err;
-          }
-        }
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `Ошибка сервера: HTTP ${res.status}`);
       }
 
-      if (useProxyDirectly) {
-        const directHoyoUrl = buildHoyoGachaUrl(authUrl, gachaType, page, 20, endId);
-        json = await fetchViaCorsProxy(directHoyoUrl, signal);
-      }
+      json = (await res.json()) as {
+        retcode?: number;
+        message?: string;
+        data?: { list?: RawGamePull[] };
+      };
 
-      if (json?.retcode === -110 && attempt < 2) {
+      if (json.retcode === -110 && attempt < 2) {
         await sleep(1200 * (attempt + 1), signal);
         continue;
       }
@@ -218,11 +121,6 @@ export async function fetchBannerPullsFromApi(
     }
 
     if (json.retcode !== 0 && json.retcode !== undefined) {
-      if (json.retcode === -100) {
-        throw new Error(
-          'Ссылка недействительна или устарела. Откройте Историю молитв в игре и скопируйте ссылку заново.'
-        );
-      }
       if (json.retcode === -101) {
         throw new Error(
           'Срок действия ссылки истек (24 часа). Откройте Историю молитв в игре и скопируйте ссылку заново.'
@@ -268,11 +166,12 @@ export async function fetchBannerPullsFromApi(
       break;
     }
 
-    await sleep(250, signal);
+    await sleep(220, signal);
   }
 
   return { pulls: allPulls, stoppedEarly };
 }
+
 export interface ProcessedBannerImportResult {
   bannerId: BannerId;
   totalPullsCount: number;
@@ -294,6 +193,7 @@ export function processGameBannerDrops(
   mode: 'append' | 'replace',
   stoppedEarly = false
 ): ProcessedBannerImportResult {
+  // Sort pulls chronologically: oldest first using 19-digit snowflake id
   const sortedPulls = [...rawPulls].sort((a, b) => comparePullIds(a.id, b.id));
 
   const parsedDrops: Array<{
@@ -389,6 +289,7 @@ export function processGameBannerDrops(
     };
   }
 
+  // Append mode: find best alignment between the tail of existingDrops and parsedDrops
   let bestMatchIdx = -1;
   let bestScore = -1;
 
@@ -426,9 +327,7 @@ export function processGameBannerDrops(
     const isStrongMatch =
       (dateConfirmed && matchedCount >= 1) ||
       (matchedCount >= 2 && (stepMatches >= 1 || existingDrops.length >= 2)) ||
-      (matchedCount === 1 &&
-        (existingDrops.length === 1 || pIdx === 0) &&
-        existingDrops[existingDrops.length - 1].step === parsedDrops[pIdx].drop.step);
+      (existingDrops.length === 1 && matchedCount === 1 && existingDrops[0].step === parsedDrops[pIdx].drop.step);
 
     if (isStrongMatch) {
       const score = matchedCount * 100 + stepMatches * 10 + (dateConfirmed ? 25 : 0);
@@ -467,6 +366,7 @@ export function processGameBannerDrops(
     };
   }
 
+  // No overlapping drop found (e.g. user's last recorded drop is older than 6 months)
   if (parsedDrops.length > 0) {
     const newDrops = parsedDrops.map((p, idx) =>
       idx === 0
