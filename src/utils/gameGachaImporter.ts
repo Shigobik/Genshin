@@ -52,7 +52,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 
 function comparePullIds(a: string, b: string): number {
   if (a.length !== b.length) return a.length - b.length;
-  return a.localeCompare(b);
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 export interface FetchBannerPullsResult {
@@ -99,6 +99,11 @@ export async function fetchBannerPullsFromApi(
       });
 
       if (!res.ok) {
+        if (res.status === 404) {
+          throw new Error(
+            'Сервер импорта недоступен (HTTP 404). Прямой импорт из игры работает только при запущенном сервере приложения.'
+          );
+        }
         const errJson = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(errJson.error || `Ошибка сервера: HTTP ${res.status}`);
       }
@@ -121,6 +126,11 @@ export async function fetchBannerPullsFromApi(
     }
 
     if (json.retcode !== 0 && json.retcode !== undefined) {
+      if (json.retcode === -100) {
+        throw new Error(
+          'Ссылка недействительна или устарела. Откройте Историю молитв в игре и скопируйте ссылку заново.'
+        );
+      }
       if (json.retcode === -101) {
         throw new Error(
           'Срок действия ссылки истек (24 часа). Откройте Историю молитв в игре и скопируйте ссылку заново.'
@@ -327,7 +337,9 @@ export function processGameBannerDrops(
     const isStrongMatch =
       (dateConfirmed && matchedCount >= 1) ||
       (matchedCount >= 2 && (stepMatches >= 1 || existingDrops.length >= 2)) ||
-      (existingDrops.length === 1 && matchedCount === 1 && existingDrops[0].step === parsedDrops[pIdx].drop.step);
+      (matchedCount === 1 &&
+        (existingDrops.length === 1 || pIdx === 0) &&
+        existingDrops[existingDrops.length - 1].step === parsedDrops[pIdx].drop.step);
 
     if (isStrongMatch) {
       const score = matchedCount * 100 + stepMatches * 10 + (dateConfirmed ? 25 : 0);
