@@ -108,8 +108,8 @@ async function fetchViaCorsProxy(
   signal?: AbortSignal
 ): Promise<{ retcode?: number; message?: string; data?: { list?: RawGamePull[] } }> {
   const proxies = [
-    (url: string) => 'https://corsproxy.io' + encodeURIComponent(url),
-    (url: string) => 'https://allorigins.win' + encodeURIComponent(url),
+    (url: string) => ['https://corsproxy.io', encodeURIComponent(url)].join(''),
+    (url: string) => ['https://allorigins.win', encodeURIComponent(url)].join(''),
   ];
 
   let lastError: Error | null = null;
