@@ -37,7 +37,6 @@ import {
 } from '../utils/wishCalculator';
 import {
   GACHA_BANNER_CONFIG,
-  POWERSHELL_COMMAND,
   ProcessedBannerImportResult,
   fetchBannerPullsFromApi,
   processGameBannerDrops,
@@ -317,23 +316,6 @@ export function ImportBackupModal({
 
 
   if (!open) return null;
-
-  const handleCopyPowerShellCommand = async () => {
-    try {
-      await navigator.clipboard.writeText(POWERSHELL_COMMAND);
-      setCopiedCommand(true);
-      setTimeout(() => setCopiedCommand(false), 2500);
-    } catch {
-      const textArea = document.createElement('textarea');
-      textArea.value = POWERSHELL_COMMAND;
-      document.body.appendChild(textArea);
-      textArea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textArea);
-      setCopiedCommand(true);
-      setTimeout(() => setCopiedCommand(false), 2500);
-    }
-  };
 
   const handlePasteAuthUrl = async () => {
     if (isGameLoading) return;
