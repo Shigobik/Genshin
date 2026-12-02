@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Calculator,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -33,6 +34,7 @@ import {
 } from './utils/firebase';
 import { AddDropModal } from './components/AddDropModal';
 import { CatalogManagerView } from './components/CatalogManagerView';
+import { ForecastModal } from './components/ForecastModal';
 import { ImportBackupModal } from './components/ImportBackupModal';
 import { ChangelogModal, SettingsModal } from './components/SettingsModal';
 import { StatisticsView } from './components/StatisticsView';
@@ -43,6 +45,7 @@ import {
   KindFilterToggle,
   NavTabs,
   NumberInput,
+  OutcomeBadge,
   RankFilterToggle,
   SearchInput,
   SegmentedToggle,
@@ -52,7 +55,6 @@ import {
   UndoToast,
 } from './components/UiControls';
 import type {
-  BannerDropResult,
   BannerId,
   BannersStore,
   BannerState,
@@ -84,19 +86,6 @@ import {
   normalizeNameKey,
   supportsRateUpTracking,
 } from './utils/wishCalculator';
-
-function formatBannerResultMeta(result: BannerDropResult): {
-  label: string;
-  className: string;
-} {
-  if (result === 'win') {
-    return { label: 'Победа', className: 'text-emerald-300' };
-  }
-  if (result === 'loss') {
-    return { label: 'Проигрыш', className: 'text-rose-300' };
-  }
-  return { label: 'Гарант', className: 'text-sky-300' };
-}
 
 function pluralizeRu(count: number, one: string, few: string, many: string): string {
   const abs = Math.abs(Math.trunc(count));
@@ -276,6 +265,7 @@ export default function App() {
 
   // Modals & Undo
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [forecastOpen, setForecastOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<ComputedDropRow | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1245,19 +1235,11 @@ export default function App() {
             </div>
           </div>
 
-          {row.bannerResult &&
-            (() => {
-              const meta = formatBannerResultMeta(row.bannerResult);
-              return (
-                <div className="md:text-center shrink-0">
-                  <span
-                    className={`text-xs sm:text-[13px] font-medium whitespace-nowrap ${meta.className}`}
-                  >
-                    {meta.label}
-                  </span>
-                </div>
-              );
-            })()}
+          {row.bannerResult && (
+            <div className="flex items-center md:justify-center shrink-0">
+              <OutcomeBadge result={row.bannerResult} />
+            </div>
+          )}
         </div>
       </td>
       <td className="py-2.5 px-3 sm:w-28 whitespace-nowrap font-mono-nums text-xs text-ink-muted hidden sm:table-cell">
@@ -1588,14 +1570,10 @@ export default function App() {
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             {supportsRateUpTracking(id) && stat.nextIsGuaranteed && (
-                              <Tooltip
-                                content="Следующий 5★ — гарантированный ивентовый"
-                                className="inline-flex shrink-0"
-                              >
-                                <span className="font-sans px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-accent-hover border border-accent/30 leading-none whitespace-nowrap">
-                                  Гарант
-                                </span>
-                              </Tooltip>
+                              <OutcomeBadge
+                                result="guaranteed"
+                                tooltip="Следующий 5★ — гарантированный ивентовый"
+                              />
                             )}
                             <div className="whitespace-nowrap shrink-0">
                               <span className="text-[11px] text-ink-muted mr-1">5★</span>
@@ -1775,17 +1753,28 @@ export default function App() {
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingRow(null);
-                  setAddModalOpen(true);
-                }}
-                className="h-11 inline-flex items-center gap-1.5 px-4 rounded-lg text-sm font-semibold bg-accent text-canvas hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                Добавить дроп
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setForecastOpen(true)}
+                  className="h-11 inline-flex items-center gap-1.5 px-4 rounded-lg text-sm font-semibold bg-control text-ink hover:bg-control-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Calculator className="w-4 h-4" />
+                  Прогноз круток
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingRow(null);
+                    setAddModalOpen(true);
+                  }}
+                  className="h-11 inline-flex items-center gap-1.5 px-4 rounded-lg text-sm font-semibold bg-accent text-canvas hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  Добавить дроп
+                </button>
+              </div>
             </section>
 
             {/* History Toolbar + Table / Cycles */}
@@ -1977,31 +1966,20 @@ export default function App() {
                           {cycle.fiveStarRow && (
                             <CatalogIcon item={cycle.fiveStarRow.item} size="xs" />
                           )}
-                          <span className="min-w-0 truncate text-sm leading-5">
+                          <span className="min-w-0 inline-flex items-center gap-2 text-sm leading-5">
                             <span
-                              className={`font-semibold ${
+                              className={`truncate font-semibold ${
                                 cycle.fiveStarRow ? 'text-accent-text' : 'text-ink'
                               }`}
                             >
                               {cycle.title}
                             </span>
-                            {collapsed &&
-                              cycle.fiveStarRow?.bannerResult &&
-                              (() => {
-                                const meta = formatBannerResultMeta(
-                                  cycle.fiveStarRow.bannerResult
-                                );
-                                return (
-                                  <>
-                                    <span className="text-ink-subtle mx-1.5" aria-hidden="true">
-                                      ·
-                                    </span>
-                                    <span className={`text-[13px] font-medium ${meta.className}`}>
-                                      {meta.label}
-                                    </span>
-                                  </>
-                                );
-                              })()}
+                            {collapsed && cycle.fiveStarRow?.bannerResult && (
+                              <OutcomeBadge
+                                result={cycle.fiveStarRow.bannerResult}
+                                className="shrink-0"
+                              />
+                            )}
                           </span>
                         </div>
                         <span className="text-xs leading-5 font-medium shrink-0 flex items-center gap-1.5 whitespace-nowrap">
@@ -2213,6 +2191,13 @@ export default function App() {
         onToggleShowRecentInAddModal={setShowRecentInAddModal}
         onOpenChangelog={() => setChangelogOpen(true)}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <ForecastModal
+        open={forecastOpen}
+        activeBannerId={selectedBanner}
+        bannerStats={bannerStats}
+        onClose={() => setForecastOpen(false)}
       />
 
       <ChangelogModal

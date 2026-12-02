@@ -214,6 +214,14 @@ export function ImportBackupModal({
   }, [open, activeBannerId]);
 
   useEffect(() => {
+    if (!statusMessage) return;
+    const timer = window.setTimeout(() => {
+      setStatusMessage(null);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [statusMessage]);
+
+  useEffect(() => {
     if (!open && abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -641,6 +649,26 @@ export function ImportBackupModal({
     }
   };
 
+  const activeNotice = gameError
+    ? {
+        tone: 'error' as const,
+        text: gameError,
+        onClose: () => setGameError(null),
+      }
+    : backupError
+      ? {
+          tone: 'error' as const,
+          text: backupError,
+          onClose: () => setBackupError(null),
+        }
+      : statusMessage
+        ? {
+            tone: 'success' as const,
+            text: statusMessage,
+            onClose: () => setStatusMessage(null),
+          }
+        : null;
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
@@ -651,44 +679,68 @@ export function ImportBackupModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-4xl md:h-[680px] max-h-[90vh] rounded-xl bg-surface border border-line shadow-2xl flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="px-5 h-14 border-b border-line flex items-center justify-between gap-4 shrink-0">
-          <NavTabs
-            size="modal"
-            value={tab}
-            onChange={(next) => {
-              setTab(next);
-              setStatusMessage(null);
-              setBackupError(null);
-            }}
-            items={[
-              { key: 'game', label: 'Прямой импорт из игры' },
-              { key: 'sheets', label: 'Перенос из Google Таблицы' },
-              { key: 'backup', label: 'Резервная копия' },
-            ]}
-          />
-
-          <ModalCloseButton onClick={onClose} />
-        </div>
-
-        {/* Content */}
-        <div className="p-5 flex-1 min-h-0 overflow-y-auto flex flex-col gap-4">
-          {statusMessage && (
-            <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-4 py-2.5 text-xs text-emerald-200 flex items-center gap-2 shrink-0">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{statusMessage}</span>
+      <div className="relative w-full max-w-4xl">
+        {activeNotice && (
+          <div
+            role={activeNotice.tone === 'error' ? 'alert' : 'status'}
+            className={`absolute left-0 right-0 bottom-full mb-2.5 z-10 w-full rounded-xl bg-surface shadow-2xl overflow-hidden border ${
+              activeNotice.tone === 'error'
+                ? 'border-rose-500/40'
+                : 'border-emerald-500/35'
+            }`}
+          >
+            <div
+              className={`px-4 py-2.5 text-xs flex items-center justify-between gap-3 ${
+                activeNotice.tone === 'error'
+                  ? 'bg-rose-500/10 text-rose-200'
+                  : 'bg-emerald-500/10 text-emerald-200'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {activeNotice.tone === 'error' ? (
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                ) : (
+                  <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+                )}
+                <span className="leading-snug">{activeNotice.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={activeNotice.onClose}
+                aria-label="Закрыть уведомление"
+                className="p-1 -mr-1 rounded-md text-ink-muted hover:text-ink hover:bg-control/60 transition-colors shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
-          )}
+          </div>
+        )}
 
-          {backupError && (
-            <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-200 flex items-center gap-2 shrink-0">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-              <span>{backupError}</span>
-            </div>
-          )}
+        <div className="w-full md:h-[min(680px,calc(100vh-7.5rem))] max-h-[calc(100vh-7.5rem)] rounded-xl bg-surface border border-line shadow-2xl flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="px-5 h-14 border-b border-line flex items-center justify-between gap-4 shrink-0">
+            <NavTabs
+              size="modal"
+              value={tab}
+              onChange={(next) => {
+                setTab(next);
+                setStatusMessage(null);
+                setBackupError(null);
+                setGameError(null);
+              }}
+              items={[
+                { key: 'game', label: 'Прямой импорт из игры' },
+                { key: 'sheets', label: 'Перенос из Google Таблицы' },
+                { key: 'backup', label: 'Резервная копия' },
+              ]}
+            />
 
-          {tab === 'game' ? (
+            <ModalCloseButton onClick={onClose} />
+          </div>
+
+          {/* Content */}
+          <div className="p-5 flex-1 min-h-0 overflow-y-auto flex flex-col gap-4">
+            {tab === 'game' ? (
             <div key="tab-game" className="flex-1 min-h-0 flex flex-col gap-3.5">
               {/* Step 1: PowerShell Command */}
               <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5 shrink-0">
@@ -799,13 +851,6 @@ export function ImportBackupModal({
                     ]}
                   />
                 </div>
-
-                {gameError && (
-                  <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-200 flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-                    <span>{gameError}</span>
-                  </div>
-                )}
               </div>
 
               {/* Bottom Workspace: Single Overall Progress Bar (0 -> 100%) + Live Streaming 5-Row List */}
@@ -1605,6 +1650,7 @@ export function ImportBackupModal({
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>

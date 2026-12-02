@@ -12,7 +12,13 @@ import {
   normalizeNameKey,
   supportsRateUpTracking,
 } from '../utils/wishCalculator';
-import { CatalogIcon, ItemMetaLine, SearchInput, SegmentedToggle } from './UiControls';
+import {
+  CatalogIcon,
+  GameCurrencyIcon,
+  ItemMetaLine,
+  SearchInput,
+  SegmentedToggle,
+} from './UiControls';
 
 interface StatisticsViewProps {
   bannerStats: Record<BannerId, ComputedBannerStats>;
@@ -401,8 +407,9 @@ export function StatisticsView({ bannerStats }: StatisticsViewProps) {
               <span aria-hidden="true" className="text-ink-subtle">
                 ·
               </span>
-              <span className="font-semibold text-sky-400">
-                Камни истока: {formatInt(totals.primogems)}
+              <span className="inline-flex items-center gap-1.5 font-semibold text-sky-400">
+                <GameCurrencyIcon type="primogem" size="xs" />
+                <span>Камни истока: {formatInt(totals.primogems)}</span>
               </span>
             </div>
           </div>

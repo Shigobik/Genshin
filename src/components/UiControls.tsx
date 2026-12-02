@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Search, X } from 'lucide-react';
-import type { CatalogItem } from '../types/wish';
+import type { BannerDropResult, CatalogItem } from '../types/wish';
 
 /* -------------------------------------------------------------------------- */
 /* Modal body scroll lock (reference-counted)                                 */
@@ -346,7 +346,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         value={value}
         onChange={(e) => onValueChange(e.target.value)}
         onWheel={mode === 'signed' ? handleSignedWheel : onWheel}
-        className={`${widthClassName} h-11 px-2.5 rounded-lg bg-canvas border border-line text-sm font-mono-nums text-center text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent/70 transition-colors shrink-0 ${className}`}
+        className={`${widthClassName} h-11 px-2.5 rounded-lg bg-canvas border border-line text-sm font-mono-nums text-center text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent/70 transition-colors shrink-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${className}`}
         {...rest}
       />
     );
@@ -961,4 +961,115 @@ export function UndoToast({
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* Unified Outcome Badge (Победа / Проигрыш / Гарант)                         */
+/* -------------------------------------------------------------------------- */
+
+const OUTCOME_BADGE_META: Record<
+  BannerDropResult,
+  { label: string; className: string }
+> = {
+  win: {
+    label: 'Победа',
+    className: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  },
+  loss: {
+    label: 'Проигрыш',
+    className: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+  },
+  guaranteed: {
+    label: 'Гарант',
+    className: 'bg-amber-500/15 text-accent-hover border-accent/30',
+  },
+};
+
+export function OutcomeBadge({
+  result,
+  tooltip,
+  className = '',
+}: {
+  result: BannerDropResult;
+  tooltip?: string;
+  className?: string;
+}) {
+  const meta = OUTCOME_BADGE_META[result];
+  const badge = (
+    <span
+      className={`font-sans inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border leading-none whitespace-nowrap ${meta.className} ${className}`}
+    >
+      {meta.label}
+    </span>
+  );
+
+  return tooltip ? (
+    <Tooltip content={tooltip} className="inline-flex shrink-0">
+      {badge}
+    </Tooltip>
+  ) : (
+    badge
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Game Currency & Wish Icons (Primogem / Intertwined Fate / Acquaint Fate)   */
+/* -------------------------------------------------------------------------- */
+
+export type GameCurrencyType = 'primogem' | 'intertwined' | 'acquaint';
+
+const GAME_CURRENCY_META: Record<
+  GameCurrencyType,
+  { icon: string; label: string }
+> = {
+  primogem: { icon: 'UI_ItemIcon_201', label: 'Камень Истока' },
+  intertwined: { icon: 'UI_ItemIcon_223', label: 'Переплетающиеся судьбы' },
+  acquaint: { icon: 'UI_ItemIcon_224', label: 'Судьбоносные встречи' },
+};
+
+const CURRENCY_ICON_SIZES = {
+  xs: 'w-4 h-4',
+  sm: 'w-5 h-5',
+  md: 'w-6 h-6',
+} as const;
+
+export function GameCurrencyIcon({
+  type,
+  size = 'sm',
+  className = '',
+}: {
+  type: GameCurrencyType;
+  size?: keyof typeof CURRENCY_ICON_SIZES;
+  className?: string;
+}) {
+  const [sourceStage, setSourceStage] = useState(0);
+  const meta = GAME_CURRENCY_META[type];
+
+  useEffect(() => {
+    setSourceStage(0);
+  }, [meta.icon]);
+
+  const src =
+    sourceStage === 0
+      ? `./data/icons/${meta.icon}.png`
+      : sourceStage === 1
+        ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${meta.icon}.png`
+        : sourceStage === 2
+          ? `https://gi.yatta.moe/assets/UI/${meta.icon}.png`
+          : null;
+
+  if (!src) return null;
+
+  return (
+    <img
+      src={src}
+      alt={meta.label}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setSourceStage((s) => s + 1)}
+      className={`shrink-0 object-contain select-none ${CURRENCY_ICON_SIZES[size]} ${className}`}
+    />
+  );
+}
+
+
 
