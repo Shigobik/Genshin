@@ -401,96 +401,68 @@ export function ImportBackupModal({
           prev ? { ...prev, [bId]: { status: 'loading', page: 1, fetchedPulls: 0 } } : prev
         );
 
-        try {
-          const existing = banners[bId] || { drops: [], emptyPulls: 0 };
-          const lastDrop = existing.drops[existing.drops.length - 1];
-          const candidatePullId =
-            gameImportMode === 'append' && lastDrop?.id.startsWith('game_')
-              ? lastDrop.id.slice('game_'.length)
-              : '';
-          const stopAtPullId = /^\d+$/.test(candidatePullId) ? candidatePullId : undefined;
+        const existing = banners[bId] || { drops: [], emptyPulls: 0 };
+        const lastDrop = existing.drops[existing.drops.length - 1];
+        const candidatePullId =
+          gameImportMode === 'append' && lastDrop?.id.startsWith('game_')
+            ? lastDrop.id.slice('game_'.length)
+            : '';
+        const stopAtPullId = /^\d+$/.test(candidatePullId) ? candidatePullId : undefined;
 
-          const { pulls: rawPulls, stoppedEarly } = await fetchBannerPullsFromApi(
-            cleanUrl,
-            conf.gachaType,
-            (progress) => {
-              setBannerProgressMap((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      [bId]: {
-                        status: 'loading',
-                        page: progress.page,
-                        fetchedPulls: progress.totalFetched,
-                      },
-                    }
-                  : prev
-              );
-            },
-            controller.signal,
-            stopAtPullId
-          );
+        const { pulls: rawPulls, stoppedEarly } = await fetchBannerPullsFromApi(
+          cleanUrl,
+          conf.gachaType,
+          (progress) => {
+            setBannerProgressMap((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    [bId]: {
+                      status: 'loading',
+                      page: progress.page,
+                      fetchedPulls: progress.totalFetched,
+                    },
+                  }
+                : prev
+            );
+          },
+          controller.signal,
+          stopAtPullId
+        );
 
-          const processed = processGameBannerDrops(
-            bId,
-            rawPulls,
-            catalogById,
-            existing.drops,
-            existing.emptyPulls,
-            gameImportMode,
-            stoppedEarly
-          );
+        const processed = processGameBannerDrops(
+          bId,
+          rawPulls,
+          catalogById,
+          existing.drops,
+          existing.emptyPulls,
+          gameImportMode,
+          stoppedEarly
+        );
 
-          results[bId] = processed;
-          totalNewDrops += processed.newDrops.length;
-          totalLoadedPulls += processed.totalPullsCount;
-          for (const custom of processed.newCustomItems) {
-            if (!seenCustomIds.has(custom.id)) {
-              seenCustomIds.add(custom.id);
-              allNewCustoms.push(custom);
-            }
+        results[bId] = processed;
+        totalNewDrops += processed.newDrops.length;
+        totalLoadedPulls += processed.totalPullsCount;
+        for (const custom of processed.newCustomItems) {
+          if (!seenCustomIds.has(custom.id)) {
+            seenCustomIds.add(custom.id);
+            allNewCustoms.push(custom);
           }
-
-          setBannerProgressMap((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  [bId]: {
-                    status: 'done',
-                    page: Math.max(1, Math.ceil(rawPulls.length / 20)),
-                    fetchedPulls: rawPulls.length,
-                    result: processed,
-                  },
-                }
-              : prev
-          );
-        } catch (fetchErr: unknown) {
-          if (controller.signal.aborted) throw fetchErr;
-          const msg = fetchErr instanceof Error ? fetchErr.message : '';
-          if (msg.includes('authkey') || msg.includes('24 часа') || msg.includes('частые запросы')) {
-            throw fetchErr;
-          }
-          const existing = banners[bId] || { drops: [], emptyPulls: 0 };
-          const emptyResult: ProcessedBannerImportResult = {
-            bannerId: bId,
-            totalPullsCount: 0,
-            parsedDropsCount: 0,
-            newDrops: [],
-            finalDrops: existing.drops,
-            finalEmptyPulls: existing.emptyPulls,
-            newCustomItems: [],
-            matchedExisting: false,
-          };
-          results[bId] = emptyResult;
-          setBannerProgressMap((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  [bId]: { status: 'done', page: 0, fetchedPulls: 0, result: emptyResult },
-                }
-              : prev
-          );
         }
+
+        setBannerProgressMap((prev) =>
+          prev
+            ? {
+                ...prev,
+                [bId]: {
+                  status: 'done',
+                  page: Math.max(1, Math.ceil(rawPulls.length / 20)),
+                  fetchedPulls: rawPulls.length,
+                  result: processed,
+                },
+              }
+            : prev
+        );
       }
 
       if (!controller.signal.aborted) {

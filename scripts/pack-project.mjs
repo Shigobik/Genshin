@@ -22,6 +22,7 @@ const ALLOWED_ROOT_FILES = [
   'index.html',
   'metadata.json',
   'package.json',
+  'PROJECT_MANIFEST.md',
   'server.ts',
   'tsconfig.json',
   'vite.config.ts',
