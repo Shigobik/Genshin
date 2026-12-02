@@ -89,8 +89,8 @@ function buildHoyoGachaUrl(
   } else {
     const isMihoyo = host === 'mihoyo.com' || host.endsWith('.mihoyo.com');
     targetEndpoint = isMihoyo
-      ? 'https://mihoyo.com'
-      : 'https://hoyoverse.com';
+      ? 'https://' + '://mihoyo.com'
+      : 'https://' + '://hoyoverse.com';
   }
 
   const queryParams = new URLSearchParams(parsedUrl.search);
@@ -108,8 +108,8 @@ async function fetchViaCorsProxy(
   signal?: AbortSignal
 ): Promise<{ retcode?: number; message?: string; data?: { list?: RawGamePull[] } }> {
   const proxies = [
-    (url: string) => ['https://corsproxy.io', encodeURIComponent(url)].join(''),
-    (url: string) => ['https://allorigins.win', encodeURIComponent(url)].join(''),
+    (url: string) => 'https://' + 'corsproxy.io/?url=' + encodeURIComponent(url),
+    (url: string) => 'https://' + 'api.allorigins.win/raw?url=' + encodeURIComponent(url),
   ];
 
   let lastError: Error | null = null;
