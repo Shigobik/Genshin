@@ -226,5 +226,217 @@ export async function fetchBannerPullsFromApi(
   return { pulls: allPulls, stoppedEarly };
 }
 
-// Остальные типы и функция processGameBannerDrops остаются без изменений —
-// они работают с уже полученными данными и не зависят от того, откуда их скачали.
+export function processGameBannerDrops(
+  bannerId: BannerId,
+  rawPulls: RawGamePull[],
+  catalogMap: Map<string, CatalogItem>,
+  existingDrops: DropEvent[],
+  existingEmptyPulls: number,
+  mode: 'append' | 'replace',
+  stoppedEarly = false
+): ProcessedBannerImportResult {
+  // Sort pulls chronologically: oldest first using 19-digit snowflake id
+  const sortedPulls = [...rawPulls].sort((a, b) => comparePullIds(a.id, b.id));
+
+  const parsedDrops: Array<{
+    drop: DropEvent;
+    gamePull: RawGamePull;
+  }> = [];
+
+  const newCustomItems: CatalogItem[] = [];
+  const knownCustomIds = new Set<string>();
+
+  let stepCounter = 0;
+  for (const pull of sortedPulls) {
+    stepCounter += 1;
+    const rank = Number(pull.rank_type) || 3;
+    if (rank >= 4) {
+      const q = normalizeNameKey(pull.name);
+      let catalogItem: CatalogItem | undefined;
+      for (const item of catalogMap.values()) {
+        if (
+          normalizeNameKey(item.name) === q ||
+          (item.aliases && item.aliases.some((a) => normalizeNameKey(a) === q))
+        ) {
+          catalogItem = item;
+          break;
+        }
+      }
+
+      let itemId: string;
+      if (catalogItem) {
+        itemId = catalogItem.id;
+      } else {
+        itemId = `custom:${pull.name}`;
+        if (!knownCustomIds.has(itemId) && !catalogMap.has(itemId)) {
+          knownCustomIds.add(itemId);
+          newCustomItems.push({
+            id: itemId,
+            name: pull.name,
+            kind:
+              pull.item_type === 'Оружие' || pull.item_type === 'weapon'
+                ? 'weapon'
+                : 'character',
+            rank: rank === 5 ? 5 : 4,
+            isCustom: true,
+          });
+        }
+      }
+
+      const parsedTime = pull.time ? Date.parse(pull.time.replace(' ', 'T')) : NaN;
+      parsedDrops.push({
+        drop: {
+          id: `game_${pull.id}`,
+          itemId,
+          step: stepCounter,
+          note: pull.time ? pull.time.slice(0, 10) : undefined,
+          createdAt: Number.isFinite(parsedTime) ? parsedTime : Date.now(),
+        },
+        gamePull: pull,
+      });
+
+      stepCounter = 0;
+    }
+  }
+
+  const trailingEmptyPulls = stepCounter;
+
+  if (mode === 'replace' || existingDrops.length === 0) {
+    const finalDrops = parsedDrops.map((p) => p.drop);
+    return {
+      bannerId,
+      totalPullsCount: sortedPulls.length,
+      parsedDropsCount: parsedDrops.length,
+      newDrops: finalDrops,
+      finalDrops,
+      finalEmptyPulls: trailingEmptyPulls,
+      newCustomItems,
+      matchedExisting: false,
+      stoppedEarly: false,
+    };
+  }
+
+  if (stoppedEarly) {
+    const newDrops = parsedDrops.map((p) => p.drop);
+    return {
+      bannerId,
+      totalPullsCount: sortedPulls.length,
+      parsedDropsCount: parsedDrops.length,
+      newDrops,
+      finalDrops: [...existingDrops, ...newDrops],
+      finalEmptyPulls: trailingEmptyPulls,
+      newCustomItems,
+      matchedExisting: true,
+      stoppedEarly: true,
+    };
+  }
+
+  // Append mode: find best alignment between the tail of existingDrops and parsedDrops
+  let bestMatchIdx = -1;
+  let bestScore = -1;
+
+  const tailCheckCount = Math.min(8, existingDrops.length);
+  const startExistingIdx = existingDrops.length - 1;
+
+  for (let pIdx = parsedDrops.length - 1; pIdx >= 0; pIdx--) {
+    let matchedCount = 0;
+    let dateConfirmed = false;
+    let stepMatches = 0;
+
+    for (let offset = 0; offset < tailCheckCount; offset++) {
+      const eIdx = startExistingIdx - offset;
+      const cIdx = pIdx - offset;
+      if (eIdx < 0 || cIdx < 0) break;
+
+      const existing = existingDrops[eIdx];
+      const candidate = parsedDrops[cIdx];
+
+      if (existing.itemId !== candidate.drop.itemId) break;
+
+      const existingDate = (existing.note || '').trim();
+      const candidateDate = (candidate.drop.note || '').trim();
+      if (existingDate && candidateDate) {
+        if (existingDate !== candidateDate) break;
+        dateConfirmed = true;
+      }
+
+      if (existing.step === candidate.drop.step) {
+        stepMatches += 1;
+      }
+      matchedCount += 1;
+    }
+
+    const isStrongMatch =
+      (dateConfirmed && matchedCount >= 1) ||
+      (matchedCount >= 2 && (stepMatches >= 1 || existingDrops.length >= 2)) ||
+      (matchedCount === 1 &&
+        (existingDrops.length === 1 || pIdx === 0) &&
+        existingDrops[existingDrops.length - 1].step === parsedDrops[pIdx].drop.step);
+
+    if (isStrongMatch) {
+      const score = matchedCount * 100 + stepMatches * 10 + (dateConfirmed ? 25 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestMatchIdx = pIdx;
+      }
+    }
+  }
+
+  if (bestMatchIdx !== -1) {
+    const newParsedDrops = parsedDrops.slice(bestMatchIdx + 1);
+    const newDrops = newParsedDrops.map((p) => p.drop);
+    const upgradedExistingDrops = [...existingDrops];
+    const lastExistingIdx = upgradedExistingDrops.length - 1;
+    const lastExisting = upgradedExistingDrops[lastExistingIdx];
+    const matchedTailDrop = parsedDrops[bestMatchIdx].drop;
+    if (lastExisting && !lastExisting.id.startsWith('game_')) {
+      upgradedExistingDrops[lastExistingIdx] = {
+        ...lastExisting,
+        id: matchedTailDrop.id,
+        note: lastExisting.note || matchedTailDrop.note,
+      };
+    }
+    const finalDrops = [...upgradedExistingDrops, ...newDrops];
+
+    return {
+      bannerId,
+      totalPullsCount: sortedPulls.length,
+      parsedDropsCount: parsedDrops.length,
+      newDrops,
+      finalDrops,
+      finalEmptyPulls: trailingEmptyPulls,
+      newCustomItems,
+      matchedExisting: true,
+    };
+  }
+
+  // No overlapping drop found (e.g. user's last recorded drop is older than 6 months)
+  if (parsedDrops.length > 0) {
+    const newDrops = parsedDrops.map((p, idx) =>
+      idx === 0
+        ? { ...p.drop, step: p.drop.step + Math.max(0, existingEmptyPulls) }
+        : p.drop
+    );
+    return {
+      bannerId,
+      totalPullsCount: sortedPulls.length,
+      parsedDropsCount: parsedDrops.length,
+      newDrops,
+      finalDrops: [...existingDrops, ...newDrops],
+      finalEmptyPulls: trailingEmptyPulls,
+      newCustomItems,
+      matchedExisting: false,
+    };
+  }
+
+  return {
+    bannerId,
+    totalPullsCount: sortedPulls.length,
+    parsedDropsCount: 0,
+    newDrops: [],
+    finalDrops: existingDrops,
+    finalEmptyPulls: Math.max(Math.max(0, existingEmptyPulls), sortedPulls.length),
+    newCustomItems: [],
+    matchedExisting: false,
+  };
+}
