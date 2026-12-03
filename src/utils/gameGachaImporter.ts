@@ -8,6 +8,125 @@ import { normalizeNameKey } from './wishCalculator';
 export const POWERSHELL_COMMAND =
   '\' \' | Set-Clipboard; Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex "&{$((New-Object System.Net.WebClient).DownloadString(\'https://gist.github.com/MadeBaruna/1d75c1d37d19eca71591ec8a31178235/raw/getlink.ps1\'))} global"; if ((Get-Clipboard -ErrorAction SilentlyContinue) -match \'getGachaLog.+authkey=\') { exit }';
 
+export const POWERSHELL_DIRECT_EXPORT_COMMAND =
+  '\' \' | Set-Clipboard; Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex "&{$((New-Object System.Net.WebClient).DownloadString(\'https://gist.github.com/MadeBaruna/1d75c1d37d19eca71591ec8a31178235/raw/getlink.ps1\'))} global"; $u = ([string](Get-Clipboard -ErrorAction SilentlyContinue)).Trim(); if ($u -match \'getGachaLog.+authkey=\') { $wc = New-Object System.Net.WebClient; $wc.Encoding = [System.Text.Encoding]::UTF8; $parts = $u.Split(\'?\', 2); $kept = @($parts[1].Split(\'&\') | Where-Object { $_ -and $_ -notmatch \'^(gacha_type|page|size|end_id)=\' }); $base = $parts[0] + \'?\' + ($kept -join \'&\'); $banners = @{}; foreach ($t in \'301\',\'302\',\'200\',\'500\',\'100\') { Write-Host "Loading banner $t..." -ForegroundColor Cyan; $arr = New-Object System.Collections.ArrayList; $end = \'0\'; $pg = 1; while ($true) { $q = "$base&gacha_type=$t&page=$pg&size=20&end_id=$end"; $j = $null; for ($a = 0; $a -lt 3; $a++) { $j = $wc.DownloadString($q) | ConvertFrom-Json; if ($j.retcode -eq -110) { Start-Sleep -Milliseconds (1200 * ($a + 1)) } else { break } }; if (-not $j -or $j.retcode -ne 0) { if ($j.message) { Write-Host "Banner $t: $($j.message)" -ForegroundColor Yellow }; break }; $list = @($j.data.list); if ($list.Count -eq 0) { break }; foreach ($x in $list) { [void]$arr.Add(@{ id=[string]$x.id; gacha_type=[string]$x.gacha_type; time=[string]$x.time; name=[string]$x.name; item_type=[string]$x.item_type; rank_type=[string]$x.rank_type }) }; if ($list.Count -lt 20) { break }; $end = [string]$list[-1].id; $pg++; Start-Sleep -Milliseconds 220 }; $banners[$t] = @($arr.ToArray()) }; (@{ format=\'genshin-wish-archive-v1\'; banners=$banners } | ConvertTo-Json -Depth 5 -Compress) | Set-Clipboard; Write-Host "Done! Return to the site and click Paste." -ForegroundColor Green; exit }';
+
+export const CLOUDFLARE_WORKER_CODE = `export default {
+  async fetch(request) {
+    const origin = request.headers.get('Origin') || '';
+    let allowOrigin = '';
+    try {
+      const u = new URL(origin);
+      if (u.protocol === 'https:' || (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1'))) {
+        allowOrigin = origin;
+      }
+    } catch {}
+    const cors = {
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin',
+      ...(allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {}),
+    };
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405, headers: cors });
+
+    const { authUrl, gachaType, page = 1, size = 20, endId = '0' } = await request.json().catch(() => ({}));
+    if (!authUrl || typeof authUrl !== 'string') return Response.json({ error: 'Не указана ссылка' }, { status: 400, headers: cors });
+
+    let parsed;
+    try { parsed = new URL(authUrl.trim()); } catch { return Response.json({ error: 'Некорректная ссылка' }, { status: 400, headers: cors }); }
+    const host = parsed.hostname.toLowerCase();
+    const okHost = host === 'hoyoverse.com' || host.endsWith('.hoyoverse.com') || host === 'mihoyo.com' || host.endsWith('.mihoyo.com');
+    if (parsed.protocol !== 'https:' || !okHost) return Response.json({ error: 'Допускаются только серверы hoyoverse.com / mihoyo.com' }, { status: 400, headers: cors });
+
+    const allowedPaths = ['/event/gacha_info/api/getGachaLog', '/gacha_info/api/getGachaLog'];
+    const endpoint = allowedPaths.includes(parsed.pathname)
+      ? \`\${parsed.origin}\${parsed.pathname}\`
+      : (host.endsWith('mihoyo.com') ? 'https://public-operation-hk4e.mihoyo.com/gacha_info/api/getGachaLog' : 'https://public-operation-hk4e.hoyoverse.com/gacha_info/api/getGachaLog');
+
+    const params = new URLSearchParams(parsed.search);
+    if (['100', '200', '301', '302', '400', '500'].includes(String(gachaType))) params.set('gacha_type', String(gachaType));
+    params.set('page', String(Math.max(1, Math.min(500, Math.floor(Number(page) || 1)))));
+    params.set('size', String(Math.max(1, Math.min(20, Math.floor(Number(size) || 20)))));
+    params.set('end_id', /^\\d{1,30}$/.test(String(endId)) ? String(endId) : '0');
+    if (!params.has('lang')) params.set('lang', 'ru-ru');
+
+    const res = await fetch(\`\${endpoint}?\${params}\`, { redirect: 'error', headers: { Accept: 'application/json' } });
+    const data = await res.json();
+    return Response.json(data, { status: res.ok ? 200 : res.status, headers: cors });
+  },
+};`;
+
+export const PROXY_URL_STORAGE_KEY = 'genshin_wishes_gacha_proxy_url_v1';
+
+export function isLikelyStaticHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host.endsWith('.github.io');
+}
+
+export function validateProxyUrl(raw: string): { valid: boolean; normalized: string; error?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { valid: true, normalized: '' };
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { valid: false, normalized: '', error: 'Введите корректный URL (например, https://...workers.dev).' };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+    return { valid: false, normalized: '', error: 'URL прокси должен начинаться с https://' };
+  }
+
+  return { valid: true, normalized: trimmed.replace(/\/+$/, '') };
+}
+
+export function getConfiguredProxyUrl(): string {
+  try {
+    const saved = window.localStorage.getItem(PROXY_URL_STORAGE_KEY);
+    if (saved && saved.trim()) {
+      const check = validateProxyUrl(saved);
+      if (check.valid && check.normalized) return check.normalized;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  const envUrl = import.meta.env.VITE_GACHA_PROXY_URL;
+  if (typeof envUrl === 'string' && envUrl.trim()) {
+    const check = validateProxyUrl(envUrl);
+    if (check.valid && check.normalized) return check.normalized;
+  }
+  return '';
+}
+
+export function setConfiguredProxyUrl(raw: string): { ok: boolean; normalized: string; error?: string } {
+  const check = validateProxyUrl(raw);
+  if (!check.valid) return { ok: false, normalized: '', error: check.error };
+  try {
+    if (check.normalized) {
+      window.localStorage.setItem(PROXY_URL_STORAGE_KEY, check.normalized);
+    } else {
+      window.localStorage.removeItem(PROXY_URL_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { ok: true, normalized: check.normalized };
+}
+
+export class StaticHostProxyError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'StaticHostProxyError';
+    this.status = status;
+  }
+}
+
 export interface RawGamePull {
   uid: string;
   gacha_type: string;
@@ -31,6 +150,105 @@ export const GACHA_BANNER_CONFIG: Record<
   chronicled: { gachaType: '500', label: 'Молитва хроник' },
   beginner: { gachaType: '100', label: 'Молитва новичка' },
 };
+
+const GACHA_TYPE_TO_BANNER: Record<string, BannerId> = {
+  '301': 'character',
+  '400': 'character',
+  '302': 'weapon',
+  '200': 'standard',
+  '500': 'chronicled',
+  '100': 'beginner',
+};
+
+function coerceRawPull(item: unknown, fallbackGachaType = '301'): RawGamePull | null {
+  if (!item || typeof item !== 'object') return null;
+  const r = item as Record<string, unknown>;
+  const id = String(r.id ?? '').trim();
+  const name = String(r.name ?? '').trim();
+  const rankType = String(r.rank_type ?? '').trim();
+  if (!id || !name || !rankType) return null;
+  return {
+    uid: String(r.uid ?? ''),
+    gacha_type: String(r.gacha_type ?? r.uigf_gacha_type ?? fallbackGachaType),
+    item_id: String(r.item_id ?? ''),
+    count: String(r.count ?? '1'),
+    time: String(r.time ?? ''),
+    name,
+    lang: String(r.lang ?? 'ru-ru'),
+    item_type: String(r.item_type ?? ''),
+    rank_type: rankType,
+    id,
+  };
+}
+
+export interface ParsedDirectExportPayload {
+  pullsByBanner: Record<BannerId, RawGamePull[]>;
+  totalPulls: number;
+}
+
+export function parseDirectExportPayload(rawText: string): ParsedDirectExportPayload | null {
+  const trimmed = rawText.trim();
+  if (!trimmed.startsWith('{')) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (!parsed || typeof parsed !== 'object') return null;
+  const obj = parsed as Record<string, unknown>;
+
+  const pullsByBanner: Record<BannerId, RawGamePull[]> = {
+    character: [],
+    weapon: [],
+    standard: [],
+    chronicled: [],
+    beginner: [],
+  };
+
+  // Format 1: genshin-wish-archive-v1 (PowerShell direct export)
+  if (obj.format === 'genshin-wish-archive-v1' && obj.banners && typeof obj.banners === 'object') {
+    const bannersObj = obj.banners as Record<string, unknown>;
+    let totalPulls = 0;
+    for (const [gType, rawList] of Object.entries(bannersObj)) {
+      const bId = GACHA_TYPE_TO_BANNER[gType];
+      if (!bId) continue;
+      const arr = Array.isArray(rawList) ? rawList : rawList ? [rawList] : [];
+      for (const entry of arr) {
+        const coerced = coerceRawPull(entry, gType);
+        if (coerced) {
+          pullsByBanner[bId].push(coerced);
+          totalPulls += 1;
+        }
+      }
+    }
+    return { pullsByBanner, totalPulls };
+  }
+
+  // Format 2: UIGF v2 / v3 (`list` array)
+  if (Array.isArray(obj.list)) {
+    let totalPulls = 0;
+    for (const entry of obj.list) {
+      if (!entry || typeof entry !== 'object') continue;
+      const rec = entry as Record<string, unknown>;
+      const gType = String(rec.uigf_gacha_type ?? rec.gacha_type ?? '');
+      const bId = GACHA_TYPE_TO_BANNER[gType];
+      if (!bId) continue;
+      const coerced = coerceRawPull(rec, gType);
+      if (coerced) {
+        pullsByBanner[bId].push(coerced);
+        totalPulls += 1;
+      }
+    }
+    if (totalPulls > 0) {
+      return { pullsByBanner, totalPulls };
+    }
+  }
+
+  return null;
+}
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -65,8 +283,12 @@ export async function fetchBannerPullsFromApi(
   gachaType: string,
   onProgress?: (info: { page: number; totalFetched: number }) => void,
   signal?: AbortSignal,
-  stopAtPullId?: string
+  stopAtPullId?: string,
+  proxyUrlOverride?: string
 ): Promise<FetchBannerPullsResult> {
+  const customProxy = (proxyUrlOverride ?? getConfiguredProxyUrl()).trim();
+  const endpoint = customProxy || '/api/gacha-log/page';
+
   const allPulls: RawGamePull[] = [];
   let page = 1;
   let endId = '0';
@@ -85,7 +307,7 @@ export async function fetchBannerPullsFromApi(
     } | null = null;
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const res = await fetch('/api/gacha-log/page', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -99,9 +321,10 @@ export async function fetchBannerPullsFromApi(
       });
 
       if (!res.ok) {
-        if (res.status === 404) {
-          throw new Error(
-            'Сервер импорта недоступен (HTTP 404). Прямой импорт из игры работает только при запущенном сервере приложения.'
+        if (!customProxy && (res.status === 404 || res.status === 405)) {
+          throw new StaticHostProxyError(
+            res.status,
+            `На статичном сайте (GitHub Pages) встроенный сервер недоступен (HTTP ${res.status}). Используйте режим «Без сервера (GitHub Pages)» в шаге 1 или укажите URL своего прокси (Cloudflare Worker / Vercel).`
           );
         }
         const errJson = (await res.json().catch(() => ({}))) as { error?: string };

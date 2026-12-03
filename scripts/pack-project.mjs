@@ -23,6 +23,7 @@ const ALLOWED_ROOT_FILES = [
   'metadata.json',
   'package.json',
   'PROJECT_MANIFEST.md',
+  'README.md',
   'server.ts',
   'tsconfig.json',
   'vite.config.ts',
@@ -30,6 +31,7 @@ const ALLOWED_ROOT_FILES = [
 
 const ALLOWED_ROOT_DIRS = [
   '.github',
+  'api',
   'data',
   'scripts',
   'src',

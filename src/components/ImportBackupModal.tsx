@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   ClipboardPaste,
   Cloud,
   Copy,
   Download,
   FileSpreadsheet,
+  Globe,
   Loader2,
   RefreshCw,
   Upload,
@@ -36,11 +39,19 @@ import {
   parseSheetText,
 } from '../utils/wishCalculator';
 import {
+  CLOUDFLARE_WORKER_CODE,
   GACHA_BANNER_CONFIG,
   POWERSHELL_COMMAND,
+  POWERSHELL_DIRECT_EXPORT_COMMAND,
   ProcessedBannerImportResult,
+  StaticHostProxyError,
   fetchBannerPullsFromApi,
+  getConfiguredProxyUrl,
+  isLikelyStaticHost,
+  parseDirectExportPayload,
   processGameBannerDrops,
+  setConfiguredProxyUrl,
+  type ParsedDirectExportPayload,
 } from '../utils/gameGachaImporter';
 import {
   CatalogIcon,
@@ -177,7 +188,15 @@ export function ImportBackupModal({
   };
 
   // Direct game import state
+  const [gameImportSourceMode, setGameImportSourceMode] = useState<'direct' | 'url'>(() =>
+    getConfiguredProxyUrl() || !isLikelyStaticHost() ? 'url' : 'direct'
+  );
   const [gameAuthUrl, setGameAuthUrl] = useState('');
+  const [pastedDirectExport, setPastedDirectExport] = useState<ParsedDirectExportPayload | null>(null);
+  const [proxyUrlInput, setProxyUrlInput] = useState(() => getConfiguredProxyUrl());
+  const [savedProxyUrl, setSavedProxyUrl] = useState(() => getConfiguredProxyUrl());
+  const [proxyPanelOpen, setProxyPanelOpen] = useState(false);
+  const [copiedWorkerCode, setCopiedWorkerCode] = useState(false);
   const [gameImportMode, setGameImportMode] = useState<'append' | 'replace'>('append');
   const [isGameLoading, setIsGameLoading] = useState(false);
   const [bannerProgressMap, setBannerProgressMap] = useState<Record<
@@ -318,21 +337,59 @@ export function ImportBackupModal({
 
   if (!open) return null;
 
-  const handleCopyPowerShellCommand = async () => {
+  const copyTextToClipboard = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(POWERSHELL_COMMAND);
-      setCopiedCommand(true);
-      setTimeout(() => setCopiedCommand(false), 2500);
+      await navigator.clipboard.writeText(text);
     } catch {
       const textArea = document.createElement('textarea');
-      textArea.value = POWERSHELL_COMMAND;
+      textArea.value = text;
       document.body.appendChild(textArea);
       textArea.select();
       document.execCommand('copy');
       document.body.removeChild(textArea);
-      setCopiedCommand(true);
-      setTimeout(() => setCopiedCommand(false), 2500);
     }
+  };
+
+  const handleCopyPowerShellCommand = async () => {
+    const cmd =
+      gameImportSourceMode === 'direct' ? POWERSHELL_DIRECT_EXPORT_COMMAND : POWERSHELL_COMMAND;
+    await copyTextToClipboard(cmd);
+    setCopiedCommand(true);
+    setTimeout(() => setCopiedCommand(false), 2500);
+  };
+
+  const handleCopyWorkerCode = async () => {
+    await copyTextToClipboard(CLOUDFLARE_WORKER_CODE);
+    setCopiedWorkerCode(true);
+    setTimeout(() => setCopiedWorkerCode(false), 2500);
+  };
+
+  const handleSaveProxyUrl = () => {
+    const res = setConfiguredProxyUrl(proxyUrlInput);
+    if (!res.ok) {
+      setGameError(res.error || 'Некорректный URL прокси.');
+      return;
+    }
+    setSavedProxyUrl(res.normalized);
+    setProxyUrlInput(res.normalized);
+    setGameError(null);
+    setStatusMessage(
+      res.normalized ? 'Адрес прокси сохранён.' : 'Пользовательский прокси сброшен.'
+    );
+  };
+
+  const applyPastedGameInput = (raw: string) => {
+    const trimmed = raw.trim();
+    const parsedExport = parseDirectExportPayload(trimmed);
+    if (parsedExport) {
+      setPastedDirectExport(parsedExport);
+      setGameAuthUrl('');
+      setGameError(null);
+      return;
+    }
+    setPastedDirectExport(null);
+    setGameAuthUrl(trimmed);
+    setGameError(null);
   };
 
   const handlePasteAuthUrl = async () => {
@@ -340,7 +397,7 @@ export function ImportBackupModal({
     try {
       if (!navigator.clipboard?.readText) {
         setGameError(
-          'Браузер не разрешает чтение буфера по кнопке. Вставьте ссылку вручную (Ctrl+V).'
+          'Браузер не разрешает чтение буфера по кнопке. Вставьте данные вручную (Ctrl+V).'
         );
         return;
       }
@@ -349,25 +406,70 @@ export function ImportBackupModal({
         setGameError('Буфер обмена пуст. Сначала выполните команду из шага 1.');
         return;
       }
-      setGameAuthUrl(text);
-      setGameError(null);
+      applyPastedGameInput(text);
     } catch {
-      setGameError('Нет доступа к буферу обмена. Вставьте ссылку в поле вручную (Ctrl+V).');
+      setGameError('Нет доступа к буферу обмена. Вставьте данные в поле вручную (Ctrl+V).');
     }
   };
 
   const handleFetchGamePulls = async () => {
+    if (pastedDirectExport) {
+      setGameError(null);
+      setStatusMessage(null);
+      const results: Record<BannerId, ProcessedBannerImportResult> = {} as Record<
+        BannerId,
+        ProcessedBannerImportResult
+      >;
+      const allNewCustoms: CatalogItem[] = [];
+      const seenCustomIds = new Set<string>();
+      let totalNewDrops = 0;
+      let totalLoadedPulls = 0;
+
+      for (const bId of BANNER_ORDER) {
+        const existing = banners[bId] || { drops: [], emptyPulls: 0 };
+        const rawPulls = pastedDirectExport.pullsByBanner[bId] ?? [];
+        const processed = processGameBannerDrops(
+          bId,
+          rawPulls,
+          catalogById,
+          existing.drops,
+          existing.emptyPulls,
+          gameImportMode,
+          false
+        );
+
+        results[bId] = processed;
+        totalNewDrops += processed.newDrops.length;
+        totalLoadedPulls += processed.totalPullsCount;
+        for (const custom of processed.newCustomItems) {
+          if (!seenCustomIds.has(custom.id)) {
+            seenCustomIds.add(custom.id);
+            allNewCustoms.push(custom);
+          }
+        }
+      }
+
+      setGameImportResults({
+        results,
+        allNewCustoms,
+        totalNewDrops,
+        totalLoadedPulls,
+      });
+      return;
+    }
+
     const cleanUrl = gameAuthUrl.trim();
     if (!cleanUrl) return;
 
     if (!cleanUrl.includes('authkey=') || !cleanUrl.startsWith('http')) {
       setGameError(
-        'Неверный формат ссылки. Ссылка должна начинаться с https:// и содержать параметр authkey.'
+        'Неверный формат данных. Вставьте JSON-экспорт из PowerShell (шаг 1) или ссылку, начинающуюся с https:// и содержащую authkey.'
       );
       return;
     }
 
     setGameError(null);
+    setStatusMessage(null);
     setGameImportResults(null);
     setIsGameLoading(true);
     setBannerProgressMap({
@@ -427,7 +529,8 @@ export function ImportBackupModal({
             );
           },
           controller.signal,
-          stopAtPullId
+          stopAtPullId,
+          savedProxyUrl
         );
 
         const processed = processGameBannerDrops(
@@ -475,6 +578,9 @@ export function ImportBackupModal({
       }
     } catch (err: unknown) {
       if (!controller.signal.aborted) {
+        if (err instanceof StaticHostProxyError) {
+          setProxyPanelOpen(true);
+        }
         setGameError(err instanceof Error ? err.message : 'Произошла ошибка при загрузке данных.');
       }
     } finally {
@@ -517,6 +623,7 @@ export function ImportBackupModal({
       `Успешно импортировано: ${gameImportResults.totalNewDrops} новых наград во все баннеры.`
     );
     setGameImportResults(null);
+    setPastedDirectExport(null);
   };
 
   const handleApplySheetImport = () => {
@@ -712,9 +819,23 @@ export function ImportBackupModal({
               {/* Step 1: PowerShell Command */}
               <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5 shrink-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <h3 className="text-sm font-semibold text-ink">
-                    Шаг 1. Скопируйте команду PowerShell
-                  </h3>
+                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <h3 className="text-sm font-semibold text-ink">
+                      Шаг 1. Команда PowerShell
+                    </h3>
+                    <SegmentedToggle
+                      size="md"
+                      surface="modal"
+                      disabled={isGameLoading}
+                      ariaLabel="Способ загрузки из игры"
+                      value={gameImportSourceMode}
+                      onChange={setGameImportSourceMode}
+                      options={[
+                        { key: 'direct', label: 'Без сервера (GitHub)' },
+                        { key: 'url', label: 'По ссылке' },
+                      ]}
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={handleCopyPowerShellCommand}
@@ -734,20 +855,24 @@ export function ImportBackupModal({
                   </button>
                 </div>
                 <p className="text-xs text-ink-muted leading-relaxed">
-                  Откройте «Историю молитв» в игре, затем запустите терминал Windows (Win + X → Терминал или PowerShell), вставьте команду и нажмите Enter. После успешного копирования ссылки терминал закроется сам.
+                  {gameImportSourceMode === 'direct'
+                    ? 'Откройте «Историю молитв» в игре, затем запустите терминал Windows (Win + X → Терминал или PowerShell), вставьте команду и нажмите Enter. Скрипт сам выгрузит все 5 баннеров и скопирует готовые данные в буфер (работает на GitHub Pages без сервера).'
+                    : 'Откройте «Историю молитв» в игре, затем запустите терминал Windows (Win + X → Терминал или PowerShell), вставьте команду и нажмите Enter. После копирования ссылки терминал закроется сам.'}
                 </p>
               </div>
 
-              {/* Step 2: Action Button Header + URL Input with Clear + Paste + Mode Toggle */}
+              {/* Step 2: Action Button Header + URL/JSON Input with Clear + Paste + Mode Toggle */}
               <div className="rounded-xl bg-canvas border border-line p-4 space-y-2.5 shrink-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <h3 className="text-sm font-semibold text-ink">
-                    Шаг 2. Вставьте ссылку из буфера обмена
+                    {gameImportSourceMode === 'direct'
+                      ? 'Шаг 2. Вставьте данные из буфера обмена'
+                      : 'Шаг 2. Вставьте ссылку из буфера обмена'}
                   </h3>
 
                   <button
                     type="button"
-                    disabled={!gameAuthUrl.trim() || isGameLoading}
+                    disabled={(!gameAuthUrl.trim() && !pastedDirectExport) || isGameLoading}
                     onClick={handleFetchGamePulls}
                     className="inline-flex items-center justify-center gap-1.5 w-full sm:w-[172px] h-10 px-3 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
                   >
@@ -759,7 +884,7 @@ export function ImportBackupModal({
                     ) : (
                       <>
                         <Download className="w-4 h-4 shrink-0" />
-                        Загрузить историю
+                        {pastedDirectExport ? 'Обработать данные' : 'Загрузить историю'}
                       </>
                     )}
                   </button>
@@ -769,21 +894,38 @@ export function ImportBackupModal({
                   <div className="h-10 flex-1 min-w-0 rounded-lg border border-line bg-surface pl-3 pr-1.5 flex items-center gap-1 focus-within:border-accent/70 transition-colors">
                     <input
                       type="text"
-                      value={gameAuthUrl}
+                      value={
+                        pastedDirectExport
+                          ? `Готовые данные из игры · ${pastedDirectExport.totalPulls} круток (5 баннеров)`
+                          : gameAuthUrl
+                      }
+                      readOnly={Boolean(pastedDirectExport)}
                       disabled={isGameLoading}
-                      onChange={(e) => {
-                        setGameAuthUrl(e.target.value);
-                        setGameError(null);
+                      onPaste={(e) => {
+                        const pasted = e.clipboardData.getData('text');
+                        if (pasted && pasted.trim().startsWith('{')) {
+                          e.preventDefault();
+                          applyPastedGameInput(pasted);
+                        }
                       }}
-                      placeholder="https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog?authkey=..."
+                      onChange={(e) => {
+                        if (pastedDirectExport) return;
+                        applyPastedGameInput(e.target.value);
+                      }}
+                      placeholder={
+                        gameImportSourceMode === 'direct'
+                          ? 'Вставьте скопированные данные (JSON) или ссылку getGachaLog...'
+                          : 'https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog?authkey=...'
+                      }
                       className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-ink-subtle focus:outline-none disabled:opacity-60"
                     />
-                    {gameAuthUrl.length > 0 && !isGameLoading && (
+                    {(gameAuthUrl.length > 0 || pastedDirectExport) && !isGameLoading && (
                       <Tooltip content="Очистить поле" className="inline-flex shrink-0">
                         <button
                           type="button"
                           onClick={() => {
                             setGameAuthUrl('');
+                            setPastedDirectExport(null);
                             setGameError(null);
                           }}
                           aria-label="Очистить поле"
@@ -818,6 +960,76 @@ export function ImportBackupModal({
                     ]}
                   />
                 </div>
+
+                {(gameImportSourceMode === 'url' || proxyPanelOpen || savedProxyUrl) && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setProxyPanelOpen((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                    >
+                      <Globe className="w-3.5 h-3.5 text-sky-400" />
+                      <span>
+                        Прокси для ссылки на GitHub Pages (Cloudflare Worker / Vercel)
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                          savedProxyUrl
+                            ? 'bg-emerald-500/15 text-emerald-300'
+                            : 'bg-surface text-ink-subtle'
+                        }`}
+                      >
+                        {savedProxyUrl ? 'Настроен' : 'Не задан'}
+                      </span>
+                      {proxyPanelOpen ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    {proxyPanelOpen && (
+                      <div className="mt-2 rounded-lg bg-surface border border-line p-3 space-y-2">
+                        <p className="text-[11px] text-ink-muted leading-relaxed">
+                          Если хотите импортировать именно по короткой ссылке на статическом GitHub Pages, разверните бесплатный Cloudflare Worker (или задеплойте репозиторий на Vercel) и вставьте его URL ниже.
+                        </p>
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                          <input
+                            type="url"
+                            value={proxyUrlInput}
+                            onChange={(e) => setProxyUrlInput(e.target.value)}
+                            placeholder="https://genshin-proxy.your-name.workers.dev"
+                            className="h-9 flex-1 min-w-0 rounded-lg border border-line bg-canvas px-3 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent/70"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleSaveProxyUrl}
+                            className="h-9 px-3 rounded-lg bg-control border border-line text-xs font-medium text-ink hover:bg-control-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            Сохранить URL
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleCopyWorkerCode}
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-control border border-line text-xs font-medium text-ink-soft hover:text-ink hover:bg-control-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            {copiedWorkerCode ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                Код Worker скопирован
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                Код Cloudflare Worker
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Bottom Workspace: Single Overall Progress Bar (0 -> 100%) + Live Streaming 5-Row List */}

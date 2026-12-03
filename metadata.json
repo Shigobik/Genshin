@@ -1,6 +1,6 @@
 {
-  "name": "Рецепты Тейвата — Справочник блюд Genshin Impact",
-  "description": "Актуальный визуальный список рецептов еды Genshin Impact с фильтрацией по качеству и отметкой собранных блюд.",
+  "name": "Архив молитв — Учёт круток и гаранта Genshin Impact",
+  "description": "Независимый учёт круток по всем 5 баннерам Genshin Impact, автоматический расчёт гаранта, каталог персонажей и оружия с иконками и сводная статистика.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
