@@ -31,7 +31,6 @@ const ALLOWED_ROOT_FILES = [
 
 const ALLOWED_ROOT_DIRS = [
   '.github',
-  'api',
   'data',
   'scripts',
   'src',
