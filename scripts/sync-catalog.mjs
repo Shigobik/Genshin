@@ -7,6 +7,11 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const ICONS_DIR = path.join(DATA_DIR, 'icons');
+const ICON_SUBDIRS = {
+  character: 'characters',
+  weapon: 'weapons',
+  material: 'materials',
+};
 const CATALOG_FILE = path.join(DATA_DIR, 'wish-catalog.json');
 
 const YATTA_API_BASE = 'https://gi.yatta.moe/api/v2/ru';
@@ -104,9 +109,14 @@ async function fetchUpstreamCatalog() {
   return items;
 }
 
-async function downloadIcon(iconName) {
+async function downloadIcon(iconName, category) {
   if (!iconName || !/^[A-Za-z0-9_]{3,80}$/.test(iconName)) return false;
-  const filePath = path.join(ICONS_DIR, `${iconName}.png`);
+  const subDir = ICON_SUBDIRS[category] || 'materials';
+  const targetDir = path.join(ICONS_DIR, subDir);
+  if (!fs.existsSync(targetDir)) {
+    fs.mkdirSync(targetDir, { recursive: true });
+  }
+  const filePath = path.join(targetDir, `${iconName}.png`);
   if (fs.existsSync(filePath)) {
     return false; // Already downloaded
   }
@@ -126,21 +136,30 @@ async function downloadIcon(iconName) {
 }
 
 async function main() {
-  if (!fs.existsSync(ICONS_DIR)) {
-    fs.mkdirSync(ICONS_DIR, { recursive: true });
+  for (const subDir of Object.values(ICON_SUBDIRS)) {
+    const dirPath = path.join(ICONS_DIR, subDir);
+    if (!fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, { recursive: true });
+    }
   }
 
   const items = await fetchUpstreamCatalog();
   console.log(`Found ${items.length} items in catalog.`);
 
   let newIconsCount = 0;
-  const iconNames = Array.from(new Set(items.map((i) => i.icon).filter(Boolean)));
-  console.log(`Checking ${iconNames.length} icons...`);
+  const iconEntriesMap = new Map();
+  for (const item of items) {
+    if (item.icon && !iconEntriesMap.has(item.icon)) {
+      iconEntriesMap.set(item.icon, item.kind);
+    }
+  }
+  const iconEntries = Array.from(iconEntriesMap.entries());
+  console.log(`Checking ${iconEntries.length} icons...`);
 
   const BATCH_SIZE = 10;
-  for (let i = 0; i < iconNames.length; i += BATCH_SIZE) {
-    const batch = iconNames.slice(i, i + BATCH_SIZE);
-    const results = await Promise.all(batch.map((name) => downloadIcon(name)));
+  for (let i = 0; i < iconEntries.length; i += BATCH_SIZE) {
+    const batch = iconEntries.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(batch.map(([name, kind]) => downloadIcon(name, kind)));
     newIconsCount += results.filter(Boolean).length;
     if (newIconsCount > 0 && i % 50 === 0) {
       console.log(`Downloaded ${newIconsCount} new icons so far...`);
@@ -156,6 +175,11 @@ async function main() {
 
   console.log(`Catalog updated! Total items: ${items.length}, newly downloaded icons: ${newIconsCount}`);
 }
+
+main().catch((err) => {
+  console.error('Sync failed:', err);
+  process.exit(1);
+});
 
 main().catch((err) => {
   console.error('Sync failed:', err);

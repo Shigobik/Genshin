@@ -13,6 +13,7 @@ import {
   List,
   LogOut,
   Minus,
+  Package,
   Pencil,
   Plus,
   RotateCcw,
@@ -36,6 +37,7 @@ import { AddDropModal } from './components/AddDropModal';
 import { CatalogManagerView } from './components/CatalogManagerView';
 import { ForecastModal } from './components/ForecastModal';
 import { ImportBackupModal } from './components/ImportBackupModal';
+import { ResourceCalculatorModal } from './components/ResourceCalculatorModal';
 import { ChangelogModal, SettingsModal } from './components/SettingsModal';
 import { StatisticsView } from './components/StatisticsView';
 import {
@@ -267,6 +269,7 @@ export default function App() {
   // Modals & Undo
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [forecastOpen, setForecastOpen] = useState(false);
+  const [resourceCalculatorOpen, setResourceCalculatorOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<ComputedDropRow | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1370,6 +1373,18 @@ export default function App() {
                   <img
                     src={firebaseUser.photoURL}
                     alt=""
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      // Fallback if Google avatar fails to load
+                      (e.currentTarget as HTMLElement).style.display = 'none';
+                      const parent = e.currentTarget.parentElement;
+                      if (parent && !parent.querySelector('.user-fallback-icon')) {
+                        const fallback = document.createElement('span');
+                        fallback.className = 'user-fallback-icon w-5 h-5 rounded-full bg-accent/20 text-accent flex items-center justify-center font-bold text-[10px]';
+                        fallback.textContent = (firebaseUser.displayName || firebaseUser.email || 'U')[0].toUpperCase();
+                        parent.prepend(fallback);
+                      }
+                    }}
                     className="w-5 h-5 rounded-full object-cover"
                   />
                 ) : (
@@ -1746,6 +1761,15 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setResourceCalculatorOpen(true)}
+                  className="h-11 inline-flex items-center gap-1.5 px-4 rounded-lg text-sm font-semibold bg-control text-ink hover:bg-control-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Package className="w-4 h-4" />
+                  Калькулятор ресурсов
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setForecastOpen(true)}
@@ -2192,6 +2216,13 @@ export default function App() {
         activeBannerId={selectedBanner}
         bannerStats={bannerStats}
         onClose={() => setForecastOpen(false)}
+      />
+
+      <ResourceCalculatorModal
+        open={resourceCalculatorOpen}
+        catalog={officialCatalog}
+        frequentItems={frequentItems}
+        onClose={() => setResourceCalculatorOpen(false)}
       />
 
       <ChangelogModal

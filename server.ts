@@ -15,10 +15,27 @@ const ICON_CACHE_MAX = 900;
 const DATA_DIR = path.resolve(__dirname, 'data');
 const WISH_CATALOG_FILE = path.join(DATA_DIR, 'wish-catalog.json');
 const ICONS_DIR = path.join(DATA_DIR, 'icons');
+const ICON_SUBDIRS = {
+  character: 'characters',
+  weapon: 'weapons',
+  material: 'materials',
+} as const;
+
+type IconCategory = keyof typeof ICON_SUBDIRS;
+
+function resolveIconSubDir(iconName: string, category?: IconCategory): string {
+  if (category && ICON_SUBDIRS[category]) return ICON_SUBDIRS[category];
+  if (iconName.startsWith('UI_AvatarIcon_')) return ICON_SUBDIRS.character;
+  if (iconName.startsWith('UI_EquipIcon_')) return ICON_SUBDIRS.weapon;
+  return ICON_SUBDIRS.material;
+}
 
 function ensureDataDirs() {
-  if (!fs.existsSync(ICONS_DIR)) {
-    fs.mkdirSync(ICONS_DIR, { recursive: true });
+  for (const subDir of Object.values(ICON_SUBDIRS)) {
+    const dirPath = path.join(ICONS_DIR, subDir);
+    if (!fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, { recursive: true });
+    }
   }
 }
 
@@ -52,15 +69,18 @@ function writeDiskWishCatalog(items: WishCatalogItem[], updatedAt: number) {
 
 async function fetchAndStoreIcon(
   iconName: string,
-  forceRefresh = false
+  forceRefresh = false,
+  category?: IconCategory
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
   if (!/^[A-Za-z0-9_]{3,80}$/.test(iconName)) return null;
+
+  const subDir = resolveIconSubDir(iconName, category);
+  const diskPath = path.join(ICONS_DIR, subDir, `${iconName}.png`);
 
   if (!forceRefresh) {
     const cached = iconCache.get(iconName);
     if (cached) return cached;
 
-    const diskPath = path.join(ICONS_DIR, `${iconName}.png`);
     if (fs.existsSync(diskPath)) {
       try {
         const buffer = fs.readFileSync(diskPath);
@@ -84,7 +104,7 @@ async function fetchAndStoreIcon(
 
     ensureDataDirs();
     try {
-      fs.writeFileSync(path.join(ICONS_DIR, `${iconName}.png`), buffer);
+      fs.writeFileSync(diskPath, buffer);
     } catch {
       // Ignore disk write failure
     }
@@ -371,15 +391,25 @@ async function startServer() {
       writeDiskWishCatalog(items, updatedAt);
 
       // Download and save all icons locally in controlled batches
-      const iconNames = Array.from(
-        new Set(items.map((i) => i.icon).filter((name): name is string => Boolean(name)))
-      );
+
+
+
+      const iconEntriesMap = new Map<string, IconCategory>();
+      for (const item of items) {
+        if (item.icon && !iconEntriesMap.has(item.icon)) {
+          iconEntriesMap.set(item.icon, item.kind);
+        }
+      }
+      const iconEntries = Array.from(iconEntriesMap.entries());
       let downloadedIcons = 0;
       const BATCH_SIZE = 12;
-      for (let i = 0; i < iconNames.length; i += BATCH_SIZE) {
-        const chunk = iconNames.slice(i, i + BATCH_SIZE);
+
+
+      for (let i = 0; i < iconEntries.length; i += BATCH_SIZE) {
+        const chunk = iconEntries.slice(i, i + BATCH_SIZE);
         const results = await Promise.all(
-          chunk.map((name) => fetchAndStoreIcon(name, true))
+
+          chunk.map(([name, kind]) => fetchAndStoreIcon(name, true, kind))
         );
         downloadedIcons += results.filter(Boolean).length;
       }
@@ -404,7 +434,6 @@ async function startServer() {
       res.status(400).json({ error: 'Не указан идентификатор записи' });
       return;
     }
-
     try {
       const freshItems = await fetchUpstreamWishCatalog();
       const freshItem = freshItems.find((item) => item.id === targetId);

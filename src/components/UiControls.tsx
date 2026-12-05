@@ -10,7 +10,7 @@ import {
   type WheelEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Check, ChevronDown, Search, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown, CircleHelp, Search, X } from 'lucide-react';
 import type { BannerDropResult, CatalogItem } from '../types/wish';
 
 /* -------------------------------------------------------------------------- */
@@ -742,6 +742,92 @@ export function ItemMetaLine({
 }
 
 /* -------------------------------------------------------------------------- */
+/* Universal Fallback Image & Icon Helpers                                    */
+/* -------------------------------------------------------------------------- */
+
+export type IconCategory = 'character' | 'weapon' | 'material';
+
+const ICON_CATEGORY_SUBDIR: Record<IconCategory, string> = {
+  character: 'characters',
+  weapon: 'weapons',
+  material: 'materials',
+};
+
+function resolveIconSubDir(iconName: string, category?: IconCategory): string {
+  if (category) return ICON_CATEGORY_SUBDIR[category];
+  if (iconName.startsWith('UI_AvatarIcon_')) return 'characters';
+  if (iconName.startsWith('UI_EquipIcon_')) return 'weapons';
+  return 'materials';
+}
+
+interface UniversalIconImageProps {
+  iconName?: string;
+  category?: IconCategory;
+  customSrc?: string;
+  alt: string;
+  className?: string;
+  fallback?: ReactNode;
+}
+
+export function UniversalIconImage({
+  iconName,
+  category,
+  customSrc,
+  alt,
+  className = 'w-full h-full object-contain',
+  fallback,
+}: UniversalIconImageProps) {
+  const [sourceStage, setSourceStage] = useState<number>(0);
+
+  useEffect(() => {
+    setSourceStage(0);
+  }, [iconName, category, customSrc]);
+
+  const subDir = iconName ? resolveIconSubDir(iconName, category) : 'materials';
+  const localSrc = iconName ? `./data/icons/${subDir}/${iconName}.png` : null;
+  const githubSrc = iconName
+    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${subDir}/${iconName}.png`
+    : null;
+  const upstreamSrc = iconName ? `https://gi.yatta.moe/assets/UI/${iconName}.png` : null;
+
+  const src = customSrc
+    ? customSrc
+    : sourceStage === 0
+      ? localSrc
+      : sourceStage === 1
+        ? githubSrc
+        : sourceStage === 2
+          ? upstreamSrc
+          : null;
+
+  const failed = sourceStage >= 3 || !src;
+
+  if (!src || failed) {
+    return (
+      <>
+        {fallback ?? (
+          <CircleHelp
+            aria-hidden="true"
+            className="w-4/5 h-4/5 text-ink-muted/70 shrink-0"
+          />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setSourceStage((s) => s + 1)}
+      className={className}
+    />
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Item icon with multi-source fallback                                       */
 /* -------------------------------------------------------------------------- */
 
@@ -758,30 +844,6 @@ const ICON_SIZE_CLASSES: Record<NonNullable<CatalogIconProps['size']>, string> =
 };
 
 export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
-  const [sourceStage, setSourceStage] = useState<number>(0);
-
-  useEffect(() => {
-    setSourceStage(0);
-  }, [item.icon, item.customImage]);
-
-  const localSrc = item.icon ? `./data/icons/${item.icon}.png` : null;
-  const githubSrc = item.icon
-    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${item.icon}.png`
-    : null;
-  const upstreamSrc = item.icon ? `https://gi.yatta.moe/assets/UI/${item.icon}.png` : null;
-
-  const src = item.customImage
-    ? item.customImage
-    : sourceStage === 0
-      ? localSrc
-      : sourceStage === 1
-        ? githubSrc
-        : sourceStage === 2
-          ? upstreamSrc
-          : null;
-
-  const failed = sourceStage >= 3 || !src;
-
   const frameClass =
     item.rank === 5
       ? 'bg-gradient-to-b from-amber-500/20 to-amber-900/25 border-accent/40'
@@ -793,24 +855,22 @@ export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
     <div
       className={`relative shrink-0 border overflow-hidden flex items-center justify-center select-none ${ICON_SIZE_CLASSES[size]} ${frameClass}`}
     >
-      {src && !failed ? (
-        <img
-          src={src}
-          alt={item.name}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setSourceStage((s) => s + 1)}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <span
-          className={`font-semibold ${
-            item.rank === 5 ? 'text-accent-text' : 'text-purple-200'
-          }`}
-        >
-          {initials}
-        </span>
-      )}
+      <UniversalIconImage
+        iconName={item.icon}
+        category={item.kind}
+        customSrc={item.customImage}
+        alt={item.name}
+        className="w-full h-full object-cover"
+        fallback={
+          <span
+            className={`font-semibold ${
+              item.rank === 5 ? 'text-accent-text' : 'text-purple-200'
+            }`}
+          >
+            {initials}
+          </span>
+        }
+      />
     </div>
   );
 }
@@ -1041,33 +1101,25 @@ export function GameCurrencyIcon({
   size?: keyof typeof CURRENCY_ICON_SIZES;
   className?: string;
 }) {
-  const [sourceStage, setSourceStage] = useState(0);
   const meta = GAME_CURRENCY_META[type];
 
-  useEffect(() => {
-    setSourceStage(0);
-  }, [meta.icon]);
-
-  const src =
-    sourceStage === 0
-      ? `./data/icons/${meta.icon}.png`
-      : sourceStage === 1
-        ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${meta.icon}.png`
-        : sourceStage === 2
-          ? `https://gi.yatta.moe/assets/UI/${meta.icon}.png`
-          : null;
-
-  if (!src) return null;
-
   return (
-    <img
-      src={src}
-      alt={meta.label}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setSourceStage((s) => s + 1)}
-      className={`shrink-0 object-contain select-none ${CURRENCY_ICON_SIZES[size]} ${className}`}
-    />
+    <span
+      className={`relative shrink-0 inline-flex items-center justify-center select-none ${CURRENCY_ICON_SIZES[size]} ${className}`}
+    >
+      <UniversalIconImage
+        iconName={meta.icon}
+        category="material"
+        alt={meta.label}
+        className="w-full h-full object-contain"
+        fallback={
+          <CircleHelp
+            aria-hidden="true"
+            className="w-full h-full text-ink-muted/70"
+          />
+        }
+      />
+    </span>
   );
 }
 
@@ -1166,6 +1218,7 @@ export function NoticeBanner({
     </div>
   );
 }
+
 
 
 
