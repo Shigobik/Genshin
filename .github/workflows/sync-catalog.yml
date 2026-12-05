@@ -3,7 +3,7 @@ name: Sync Catalog and Icons
 on:
   schedule:
     # Run automatically every Sunday at 04:00 UTC
-    - cron: '0 4 * * 0'
+    - cron: '0 4 * * 3'
   workflow_dispatch:
     # Allows manual trigger via a "Run workflow" button in the GitHub Actions tab
 
