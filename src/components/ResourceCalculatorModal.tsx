@@ -114,7 +114,13 @@ function getRequiredAscensionForLevel(level: number, currentAscension: number): 
   return 6;
 }
 
-function CatalogGridCardImage({ item }: { item: CatalogItem }) {
+function CatalogGridCardImage({
+  item,
+  eager = false,
+}: {
+  item: CatalogItem;
+  eager?: boolean;
+}) {
   const [sourceStage, setSourceStage] = useState(0);
 
   useEffect(() => {
@@ -146,7 +152,7 @@ function CatalogGridCardImage({ item }: { item: CatalogItem }) {
       <img
         src={src}
         alt={item.name}
-        loading="lazy"
+        loading={eager ? 'eager' : 'lazy'}
         referrerPolicy="no-referrer"
         onError={() => setSourceStage((s) => s + 1)}
         className={`w-full h-full object-contain select-none ${
@@ -730,7 +736,7 @@ export function ResourceCalculatorModal({
                           : 'bg-gradient-to-b from-[#3f2c5b] to-[#261b39]'
                       }`}
                     >
-                      <CatalogGridCardImage item={selectedItem} />
+                      <CatalogGridCardImage key={selectedItem.id} item={selectedItem} eager />
                       {selectedItem.kind === 'character' && (
                         <ElementCornerIcon element={selectedItem.element} size="md" />
                       )}
