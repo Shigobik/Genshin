@@ -69,14 +69,12 @@ import type {
   ItemKind,
   ItemOverride,
   ItemRank,
-  WishTrackerBackup,
 } from './types/wish';
 import {
   applyItemOverrides,
   BANNER_META,
   BANNER_ORDER,
   buildCatalogMap,
-  buildDemoBanners,
   cleanupDuplicateCustomItems,
   computeBannerStats,
   createEmptyBannersStore,
@@ -234,9 +232,6 @@ export default function App() {
   const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<number | null>(
     () => initialCachedCatalog.updatedAt
   );
-  const [catalogLoading, setCatalogLoading] = useState(
-    () => initialCachedCatalog.items.length === 0
-  );
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -268,8 +263,8 @@ export default function App() {
 
   // Modals & Undo
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [resourceCalcOpen, setResourceCalcOpen] = useState(false);
   const [forecastOpen, setForecastOpen] = useState(false);
-  const [resourceCalculatorOpen, setResourceCalculatorOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<ComputedDropRow | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -656,12 +651,10 @@ export default function App() {
   useEffect(() => {
     // Only fetch from local server disk/seed when browser cache is empty or user clicks retry
     if (officialCatalog.length > 0 && reloadNonce === 0) {
-      setCatalogLoading(false);
       return;
     }
 
     const controller = new AbortController();
-    setCatalogLoading(officialCatalog.length === 0);
     setCatalogError(null);
 
     const loadCatalog = async () => {
@@ -681,11 +674,9 @@ export default function App() {
             : data.items;
         setOfficialCatalog(nextItems);
         setCatalogUpdatedAt(data.updatedAt);
-        setCatalogLoading(false);
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') return;
         setCatalogError('Не удалось загрузить каталог. Ваши локальные данные сохранены.');
-        setCatalogLoading(false);
       }
     };
 
@@ -752,14 +743,6 @@ export default function App() {
 
   const activeStat = bannerStats[selectedBanner];
   const activeMeta = BANNER_META[selectedBanner];
-
-  const hasAnyData = useMemo(
-    () =>
-      BANNER_ORDER.some(
-        (id) => banners[id].drops.length > 0 || banners[id].emptyPulls > 0
-      ),
-    [banners]
-  );
 
   const adjustEmptyPulls = useCallback(
     (bannerId: BannerId, delta: number) => {
@@ -958,11 +941,6 @@ export default function App() {
       }
       return next;
     });
-  };
-
-  const handleLoadDemo = () => {
-    pushUndoToast('Загружены тестовые данные', banners);
-    setBanners(buildDemoBanners(mergedCatalog));
   };
 
   const handleSyncAllCatalog = async () => {
@@ -1373,18 +1351,6 @@ export default function App() {
                   <img
                     src={firebaseUser.photoURL}
                     alt=""
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      // Fallback if Google avatar fails to load
-                      (e.currentTarget as HTMLElement).style.display = 'none';
-                      const parent = e.currentTarget.parentElement;
-                      if (parent && !parent.querySelector('.user-fallback-icon')) {
-                        const fallback = document.createElement('span');
-                        fallback.className = 'user-fallback-icon w-5 h-5 rounded-full bg-accent/20 text-accent flex items-center justify-center font-bold text-[10px]';
-                        fallback.textContent = (firebaseUser.displayName || firebaseUser.email || 'U')[0].toUpperCase();
-                        parent.prepend(fallback);
-                      }
-                    }}
                     className="w-5 h-5 rounded-full object-cover"
                   />
                 ) : (
@@ -1635,45 +1601,6 @@ export default function App() {
               </div>
             </section>
 
-            {/* Empty Start Banner if completely fresh */}
-            {!hasAnyData && (
-              <section className="rounded-xl bg-surface border border-line p-8 text-center space-y-4">
-                <h1 className="text-xl font-semibold text-ink text-balance">
-                  Учёт круток и гаранта готов к работе
-                </h1>
-                <p className="text-sm text-ink-muted max-w-xl mx-auto">
-                  Вы можете сразу загрузить демонстрационный пример (похожий на вашу таблицу), вставить столбцы из Google Таблицы или добавить первую запись вручную.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    disabled={catalogLoading}
-                    onClick={handleLoadDemo}
-                    className="px-4 py-2.5 rounded-lg bg-accent text-canvas text-xs font-semibold hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
-                  >
-                    {catalogLoading ? 'Загрузка каталога…' : 'Загрузить демо-пример'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setImportModalOpen(true)}
-                    className="px-4 py-2.5 rounded-lg bg-control text-ink text-xs font-medium hover:bg-control-hover cursor-pointer"
-                  >
-                    Вставить из Google Таблицы
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingRow(null);
-                      setAddModalOpen(true);
-                    }}
-                    className="px-4 py-2.5 rounded-lg border border-line-strong text-ink-soft text-xs font-medium hover:bg-surface-hover cursor-pointer"
-                  >
-                    Добавить первую запись
-                  </button>
-                </div>
-              </section>
-            )}
-
             {/* Minimalist Pity Counters & Paired +/- Control on Left, Add Drop on Right */}
             <section className="rounded-xl bg-surface border border-line px-5 py-4 flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -1763,7 +1690,7 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setResourceCalculatorOpen(true)}
+                  onClick={() => setResourceCalcOpen(true)}
                   className="h-11 inline-flex items-center gap-1.5 px-4 rounded-lg text-sm font-semibold bg-control text-ink hover:bg-control-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Package className="w-4 h-4" />
@@ -2211,18 +2138,17 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
       />
 
+      <ResourceCalculatorModal
+        open={resourceCalcOpen}
+        catalog={mergedCatalog}
+        onClose={() => setResourceCalcOpen(false)}
+      />
+
       <ForecastModal
         open={forecastOpen}
         activeBannerId={selectedBanner}
         bannerStats={bannerStats}
         onClose={() => setForecastOpen(false)}
-      />
-
-      <ResourceCalculatorModal
-        open={resourceCalculatorOpen}
-        catalog={officialCatalog}
-        frequentItems={frequentItems}
-        onClose={() => setResourceCalculatorOpen(false)}
       />
 
       <ChangelogModal

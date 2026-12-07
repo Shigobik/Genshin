@@ -19,3 +19,4 @@ npm run dev
 ## Деплой на GitHub Pages
 
 Сборка и публикация выполняются автоматически через `.github/workflows/deploy.yml` при пуше в ветку `main`.
+Для сборки чистого архива проекта выполните `npm run archive`.

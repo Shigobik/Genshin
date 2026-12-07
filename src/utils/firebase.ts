@@ -19,7 +19,6 @@ import firebaseConfig from '../../firebase-applet-config.json';
 import type { BannerId, BannersStore, BannerState, CustomCatalogStore, WishTrackerBackup } from '../types/wish';
 import {
   BANNER_ORDER,
-  createEmptyBannersStore,
   hasAnyWishOrCatalogData,
   normalizeBannerState,
   normalizeBannersStore,
@@ -287,43 +286,6 @@ export async function saveUserDataToFirestore(
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, catalogPath);
   }
-}
-
-export async function loadUserDataFromFirestore(userId: string): Promise<{
-  banners: BannersStore | null;
-  customCatalog: CustomCatalogStore | null;
-}> {
-  const bannersStore = createEmptyBannersStore();
-
-  let hasAnyBannerData = false;
-  for (const bannerId of BANNER_ORDER) {
-    const path = `users/${userId}/banners/${bannerId}`;
-    try {
-      const snap = await getDoc(doc(db, `users/${userId}/banners`, bannerId));
-      if (snap.exists()) {
-        bannersStore[bannerId] = normalizeBannerState(snap.data());
-        hasAnyBannerData = true;
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.GET, path);
-    }
-  }
-
-  const catalogPath = `users/${userId}/settings/catalog`;
-  let customCatalog: CustomCatalogStore | null = null;
-  try {
-    const catalogSnap = await getDoc(doc(db, 'users', userId, 'settings', 'catalog'));
-    if (catalogSnap.exists()) {
-      customCatalog = normalizeCustomCatalog(catalogSnap.data());
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, catalogPath);
-  }
-
-  return {
-    banners: hasAnyBannerData ? bannersStore : null,
-    customCatalog,
-  };
 }
 
 export function subscribeToUserCloudData(

@@ -13,6 +13,7 @@ import {
   ModalCloseButton,
   NumberInput,
   OutcomeBadge,
+  PointerValueBadge,
   SegmentedToggle,
   Tooltip,
   useBodyScrollLock,
@@ -178,15 +179,15 @@ export function ForecastModal({
       `Всего 5★: ${forecast.total5Star}`
     );
 
-  const segments = useMemo<TimelineSegment[]>(() => {
-    const tailOutcome: BannerDropResult | null = forecast.hasRateUp
-      ? forecast.endingGuaranteed
-        ? 'guaranteed'
-        : forecast.wins5050
-          ? 'win'
-          : 'loss'
-      : null;
+  const endingOutcome: BannerDropResult | null = forecast.hasRateUp
+    ? forecast.endingGuaranteed
+      ? 'guaranteed'
+      : forecast.wins5050
+        ? 'win'
+        : 'loss'
+    : null;
 
+  const segments = useMemo<TimelineSegment[]>(() => {
     if (!showSegmentedTimeline) {
       const length = Math.max(1, forecast.pityThreshold);
       const addedPct = Math.min(100, (forecast.endingPity5 / length) * 100);
@@ -201,7 +202,7 @@ export function ForecastModal({
           inGoal: hasGoal,
           topValue: forecast.endingPity5,
           topMuted: false,
-          outcome: tailOutcome,
+          outcome: endingOutcome,
         },
       ];
     }
@@ -218,7 +219,7 @@ export function ForecastModal({
       topMuted: c.topMuted,
       outcome: forecast.hasRateUp ? c.outcome : null,
     }));
-  }, [forecast, showSegmentedTimeline, hasGoal]);
+  }, [forecast, showSegmentedTimeline, hasGoal, endingOutcome]);
 
   const stepGoal = (delta: number) => {
     const next = Math.max(0, Math.min(MAX_GOAL_TARGET, goalTarget5Star + delta));
@@ -255,16 +256,8 @@ export function ForecastModal({
           ? 'text-accent-hover'
           : 'text-ink-muted';
 
-  const rightOutcome: BannerDropResult | null = forecast.hasRateUp
-    ? forecast.endingGuaranteed
-      ? 'guaranteed'
-      : rateUpMode === 'win'
-        ? 'win'
-        : 'loss'
-    : null;
-
-  const rightColorClass = rightOutcome
-    ? getOutcomeTextClass(rightOutcome)
+  const rightColorClass = endingOutcome
+    ? getOutcomeTextClass(endingOutcome)
     : 'text-accent-hover';
 
   if (!open) return null;
@@ -498,7 +491,7 @@ export function ForecastModal({
 
             {/* Segmented timeline with optional synchronized blue goal bar */}
             <div className="pt-3 border-t border-line">
-              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5">
+              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1.5">
                 {/* Row 1: Top pull numbers above every segment */}
                 <div aria-hidden="true" />
                 <div className="flex items-end gap-[3px] min-w-0">
@@ -552,11 +545,12 @@ export function ForecastModal({
 
                 {/* Row 2: Left pity, single or merged dual bar, right pulls left */}
                 <Tooltip content="Откручено с последней 5★">
-                  <span
-                    className={`font-mono-nums text-sm font-semibold leading-none select-none cursor-default ${leftColorClass}`}
-                  >
-                    {forecast.currentPity5}
-                  </span>
+                  <PointerValueBadge
+                    value={forecast.currentPity5}
+                    direction="right"
+                    size="md"
+                    className={leftColorClass}
+                  />
                 </Tooltip>
 
                 <div className="flex flex-col justify-center gap-[3px] h-[23px] min-w-0">
@@ -650,11 +644,12 @@ export function ForecastModal({
                     </div>
                   }
                 >
-                  <span
-                    className={`font-mono-nums text-sm font-semibold leading-none text-right select-none cursor-default ${rightColorClass}`}
-                  >
-                    {forecast.pullsToNext5Star}
-                  </span>
+                  <PointerValueBadge
+                    value={forecast.pullsToNext5Star}
+                    direction="left"
+                    size="md"
+                    className={rightColorClass}
+                  />
                 </Tooltip>
 
                 {/* Row 3: Reserved height for standardized 'Гарант' badge row */}

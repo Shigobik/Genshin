@@ -300,12 +300,7 @@ export function ImportBackupModal({
     [banners]
   );
 
-  const hasPartialBanners = Boolean(
-    pastedDirectExport &&
-      Object.values(pastedDirectExport.stoppedEarlyByBanner).some(Boolean)
-  );
-  const resolvedGameMode: 'append' | 'replace' =
-    pastedDirectExport?.mode ?? (hasPartialBanners ? 'append' : 'append');
+  const resolvedGameMode: 'append' | 'replace' = pastedDirectExport?.mode ?? 'append';
 
   const gameImportPreview = useMemo(() => {
     if (!pastedDirectExport) return null;
