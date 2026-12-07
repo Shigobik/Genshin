@@ -117,9 +117,11 @@ function getRequiredAscensionForLevel(level: number, currentAscension: number): 
 function CatalogGridCardImage({
   item,
   eager = false,
+  syncDecode = false,
 }: {
   item: CatalogItem;
   eager?: boolean;
+  syncDecode?: boolean;
 }) {
   const [sourceStage, setSourceStage] = useState(0);
 
@@ -153,6 +155,7 @@ function CatalogGridCardImage({
         src={src}
         alt={item.name}
         loading={eager ? 'eager' : 'lazy'}
+        decoding={syncDecode ? 'sync' : 'async'}
         referrerPolicy="no-referrer"
         onError={() => setSourceStage((s) => s + 1)}
         className={`w-full h-full object-contain select-none ${
@@ -518,6 +521,14 @@ export function ResourceCalculatorModal({
       .slice(0, MAX_RECENT_ITEMS);
   }, [sortedCatalog, recentIds]);
 
+  const warmPreviewItems = useMemo(() => {
+    if (!selectedItem) return recentItems;
+    if (recentItems.some((item) => item.id === selectedItem.id)) {
+      return recentItems;
+    }
+    return [selectedItem, ...recentItems];
+  }, [selectedItem, recentItems]);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY_RECENT, JSON.stringify(recentIds));
@@ -736,7 +747,22 @@ export function ResourceCalculatorModal({
                           : 'bg-gradient-to-b from-[#3f2c5b] to-[#261b39]'
                       }`}
                     >
-                      <CatalogGridCardImage key={selectedItem.id} item={selectedItem} eager />
+                      {warmPreviewItems.map((cardItem) => {
+                        const isActiveCard = cardItem.id === selectedItem.id;
+                        return (
+                          <div
+                            key={cardItem.id}
+                            aria-hidden={!isActiveCard}
+                            className={`absolute inset-0 flex items-center justify-center ${
+                              isActiveCard
+                                ? 'opacity-100'
+                                : 'opacity-0 pointer-events-none'
+                            }`}
+                          >
+                            <CatalogGridCardImage item={cardItem} eager syncDecode />
+                          </div>
+                        );
+                      })}
                       {selectedItem.kind === 'character' && (
                         <ElementCornerIcon element={selectedItem.element} size="md" />
                       )}
