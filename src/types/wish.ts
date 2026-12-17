@@ -27,6 +27,7 @@ export interface DropEvent {
   itemId: string;
   step: number;
   note?: string;
+  gameTime?: string;
   createdAt: number;
 }
 
@@ -72,6 +73,7 @@ export interface ComputedDropRow {
   occurrenceNumber: number;
   bannerResult?: BannerDropResult;
   note?: string;
+  gameTime?: string;
   createdAt: number;
 }
 

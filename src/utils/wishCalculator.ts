@@ -124,6 +124,8 @@ export function createEmptyCustomCatalog(): CustomCatalogStore {
   };
 }
 
+const ISO_GAME_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?)?$/;
+
 export function normalizeBannerState(raw: unknown): BannerState {
   if (!raw || typeof raw !== 'object') {
     return { drops: [], emptyPulls: 0 };
@@ -139,13 +141,23 @@ export function normalizeBannerState(raw: unknown): BannerState {
             typeof d.itemId === 'string'
         )
         .slice(0, 5000)
-        .map((d) => ({
-          id: d.id,
-          itemId: d.itemId,
-          step: Math.max(1, Math.round(Number(d.step) || 1)),
-          ...(typeof d.note === 'string' && d.note.length > 0 ? { note: d.note } : {}),
-          createdAt: typeof d.createdAt === 'number' && Number.isFinite(d.createdAt) ? d.createdAt : 0,
-        }))
+        .map((d) => {
+          const rawGameTime = typeof d.gameTime === 'string' ? d.gameTime.trim().slice(0, 64) : '';
+          const rawNote = typeof d.note === 'string' ? d.note.trim() : '';
+          const migratedFromNote = !rawGameTime && rawNote && ISO_GAME_DATE_RE.test(rawNote);
+          const gameTime = rawGameTime || (migratedFromNote ? rawNote.slice(0, 64) : '');
+          const note = migratedFromNote ? '' : rawNote;
+
+          return {
+            id: d.id,
+            itemId: d.itemId,
+            step: Math.max(1, Math.round(Number(d.step) || 1)),
+            ...(note ? { note } : {}),
+            ...(gameTime ? { gameTime } : {}),
+            createdAt:
+              typeof d.createdAt === 'number' && Number.isFinite(d.createdAt) ? d.createdAt : 0,
+          };
+        })
     : [];
   const emptyPulls = Math.max(0, Math.min(1000, Math.round(Number(obj.emptyPulls) || 0)));
   return { drops, emptyPulls };
@@ -225,6 +237,38 @@ export function formatRuDateTime(
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+export function formatDropGameTime(
+  gameTime?: string
+): { display: string; full: string } | null {
+  if (!gameTime) return null;
+  const trimmed = gameTime.trim();
+  if (!trimmed) return null;
+
+  const match = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?/
+  );
+  if (match) {
+    const [, yyyy, mm, dd, hh, min, ss] = match;
+    const datePart = `${dd}.${mm}.${yyyy}`;
+    if (hh && min) {
+      const display = `${datePart} ${hh}:${min}`;
+      const full = ss ? `${datePart} ${hh}:${min}:${ss}` : display;
+      return { display, full };
+    }
+    return { display: datePart, full: datePart };
+  }
+
+  const parsed = Date.parse(trimmed);
+  if (Number.isFinite(parsed)) {
+    const formatted = formatRuDateTime(parsed);
+    if (formatted) {
+      return { display: formatted, full: formatted };
+    }
+  }
+
+  return { display: trimmed, full: trimmed };
 }
 
 export function normalizeNameKey(value: string): string {
@@ -364,6 +408,7 @@ export function computeBannerStats(
       occurrenceNumber,
       ...(bannerResult ? { bannerResult } : {}),
       note: drop.note,
+      ...(drop.gameTime ? { gameTime: drop.gameTime } : {}),
       createdAt: drop.createdAt,
     };
   });

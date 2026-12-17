@@ -255,13 +255,14 @@ export function processGameBannerDrops(
         }
       }
 
-      const parsedTime = pull.time ? Date.parse(pull.time.replace(' ', 'T')) : NaN;
+      const gameTime = pull.time ? pull.time.trim().replace('T', ' ') : undefined;
+      const parsedTime = gameTime ? Date.parse(gameTime.replace(' ', 'T')) : NaN;
       parsedDrops.push({
         drop: {
           id: `game_${pull.id}`,
           itemId,
           step: stepCounter,
-          note: pull.time ? pull.time.slice(0, 10) : undefined,
+          ...(gameTime ? { gameTime } : {}),
           createdAt: Number.isFinite(parsedTime) ? parsedTime : Date.now(),
         },
         gamePull: pull,
@@ -307,10 +308,17 @@ export function processGameBannerDrops(
       };
     }
 
-    const firstPullId = sortedPulls[0].id;
-    const firstPullDate = (sortedPulls[0].time || '').slice(0, 10);
+    const getDropTime = (d: DropEvent): string => {
+      if (d.gameTime && d.gameTime.trim()) return d.gameTime.trim().replace('T', ' ');
+      const n = (d.note || '').trim();
+      return /^\d{4}-\d{2}-\d{2}/.test(n) ? n.replace('T', ' ') : '';
+    };
 
-    // 1. Locate earliest existing drop inside the 6-month API window by game ID or strict date
+    const firstPullId = sortedPulls[0].id;
+    const firstPullTime = sortedPulls[0].time ? sortedPulls[0].time.trim().replace('T', ' ') : '';
+    const firstPullDate = firstPullTime.slice(0, 10);
+
+    // 1. Locate earliest existing drop inside the 6-month API window by game ID or gameTime
     let cutoffIdx = -1;
     for (let i = 0; i < existingDrops.length; i++) {
       const existing = existingDrops[i];
@@ -320,9 +328,17 @@ export function processGameBannerDrops(
           cutoffIdx = i;
           break;
         }
-      } else if (firstPullDate && existing.note && existing.note.trim() > firstPullDate) {
-        cutoffIdx = i;
-        break;
+      } else {
+        const existingTime = getDropTime(existing);
+        if (firstPullTime && existingTime) {
+          const cmpLen = Math.min(firstPullTime.length, existingTime.length);
+          const cmpExisting = existingTime.slice(0, cmpLen);
+          const cmpFirst = firstPullTime.slice(0, cmpLen);
+          if (cmpLen >= 19 ? cmpExisting >= cmpFirst : existingTime.slice(0, 10) > firstPullDate) {
+            cutoffIdx = i;
+            break;
+          }
+        }
       }
     }
 
@@ -345,10 +361,11 @@ export function processGameBannerDrops(
             const ex = existingDrops[eIdx + off];
             const cand = parsedDrops[pIdx + off].drop;
             if (ex.itemId !== cand.itemId) break;
-            const exDate = (ex.note || '').trim();
-            const candDate = (cand.note || '').trim();
-            if (exDate && candDate) {
-              if (exDate !== candDate) break;
+            const exTime = getDropTime(ex);
+            const candTime = getDropTime(cand);
+            if (exTime && candTime) {
+              const cmpLen = Math.min(exTime.length, candTime.length);
+              if (exTime.slice(0, cmpLen) !== candTime.slice(0, cmpLen)) break;
               dateMatches += 1;
             }
             if (ex.step === cand.step) {
@@ -396,10 +413,13 @@ export function processGameBannerDrops(
       } else if (replacedWindowOldDrops.length > 0) {
         const firstOld = replacedWindowOldDrops[0];
         const firstNew = replacementDrops[0];
+        const oldTime = getDropTime(firstOld);
+        const newTime = getDropTime(firstNew);
+        const cmpLen = oldTime && newTime ? Math.min(oldTime.length, newTime.length) : 0;
         const sameDrop =
           firstOld.id === firstNew.id ||
           (firstOld.itemId === firstNew.itemId &&
-            (!firstOld.note || !firstNew.note || firstOld.note === firstNew.note));
+            (!oldTime || !newTime || oldTime.slice(0, cmpLen) === newTime.slice(0, cmpLen)));
         if (sameDrop && firstOld.step > firstNew.step) {
           replacementDrops = [
             { ...firstNew, step: firstOld.step },
@@ -493,10 +513,17 @@ export function processGameBannerDrops(
 
       if (existing.itemId !== candidate.drop.itemId) break;
 
-      const existingDate = (existing.note || '').trim();
-      const candidateDate = (candidate.drop.note || '').trim();
+      const getAppendDropTime = (d: DropEvent): string => {
+        if (d.gameTime && d.gameTime.trim()) return d.gameTime.trim().replace('T', ' ');
+        const n = (d.note || '').trim();
+        return /^\d{4}-\d{2}-\d{2}/.test(n) ? n.replace('T', ' ') : '';
+      };
+
+      const existingDate = getAppendDropTime(existing);
+      const candidateDate = getAppendDropTime(candidate.drop);
       if (existingDate && candidateDate) {
-        if (existingDate !== candidateDate) break;
+        const cmpLen = Math.min(existingDate.length, candidateDate.length);
+        if (existingDate.slice(0, cmpLen) !== candidateDate.slice(0, cmpLen)) break;
         dateConfirmed = true;
       }
 
@@ -533,7 +560,9 @@ export function processGameBannerDrops(
       upgradedExistingDrops[lastExistingIdx] = {
         ...lastExisting,
         id: matchedTailDrop.id,
-        note: lastExisting.note || matchedTailDrop.note,
+        ...(lastExisting.gameTime || matchedTailDrop.gameTime
+          ? { gameTime: lastExisting.gameTime || matchedTailDrop.gameTime }
+          : {}),
       };
     }
     const finalDrops = [...upgradedExistingDrops, ...newDrops];

@@ -551,8 +551,8 @@ export function ImportBackupModal({
     const payload: WishTrackerBackup = {
       version: 1,
       exportedAt: new Date().toISOString(),
-      banners,
-      customCatalog,
+      banners: normalizeBannersStore(banners),
+      customCatalog: normalizeCustomCatalog(customCatalog),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json;charset=utf-8',
@@ -569,13 +569,13 @@ export function ImportBackupModal({
   const handleDownloadCsv = (bannerId: BannerId) => {
     const stat = bannerStats[bannerId];
     const fileName = `wishes-${bannerId}-${new Date().toISOString().slice(0, 10)}.csv`;
-    const header = 'Гарант;Всего_круток;Название;Тип;Редкость\n';
+    const header = 'Гарант;Всего_круток;Название;Тип;Редкость;Дата\n';
     const lines = stat.rows
       .map(
         (r) =>
           `${r.pityCount};${r.totalPull};"${r.item.name.replace(/"/g, '""')}";${
             r.item.kind === 'character' ? 'Персонаж' : 'Оружие'
-          };${r.item.rank}`
+          };${r.item.rank};"${(r.gameTime ?? '').replace(/"/g, '""')}"`
       )
       .join('\n');
     const blob = new Blob(['\uFEFF' + header + lines], {

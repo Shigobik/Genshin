@@ -84,6 +84,7 @@ import {
   DEFAULT_STANDARD_5STAR_IDS,
   findOfficialItemByName,
   formatConstellationOrRefinement,
+  formatDropGameTime,
   hasAnyWishOrCatalogData,
   normalizeBannersStore,
   normalizeCustomCatalog,
@@ -106,6 +107,7 @@ const STORAGE_KEY_CUSTOM = 'genshin_wishes_custom_catalog_v1';
 const STORAGE_KEY_OFFICIAL_CATALOG = 'genshin_wishes_official_catalog_v1';
 const STORAGE_KEY_HIDDEN_BANNERS = 'genshin_wishes_hidden_banners_v1';
 const STORAGE_KEY_SHOW_RECENT_IN_ADD_MODAL = 'genshin_wishes_show_recent_in_add_modal_v1';
+const STORAGE_KEY_SHOW_DATE_COLUMN = 'genshin_wishes_show_date_column_v1';
 
 type AppTab = 'banners' | 'statistics' | 'catalog';
 type SortMode = 'newest' | 'oldest';
@@ -130,6 +132,16 @@ function loadHiddenBanners(): BannerId[] {
 function loadShowRecentInAddModal(): boolean {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_SHOW_RECENT_IN_ADD_MODAL);
+    if (raw === null) return true;
+    return raw === 'true';
+  } catch {
+    return true;
+  }
+}
+
+function loadShowDateColumn(): boolean {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_SHOW_DATE_COLUMN);
     if (raw === null) return true;
     return raw === 'true';
   } catch {
@@ -304,6 +316,7 @@ export default function App() {
   const [showRecentInAddModal, setShowRecentInAddModal] = useState<boolean>(() =>
     loadShowRecentInAddModal()
   );
+  const [showDateColumn, setShowDateColumn] = useState<boolean>(() => loadShowDateColumn());
   const [createCustomOpen, setCreateCustomOpen] = useState(false);
   const [createCustomInitialName, setCreateCustomInitialName] = useState('');
 
@@ -381,6 +394,14 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [showRecentInAddModal]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_SHOW_DATE_COLUMN, String(showDateColumn));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [showDateColumn]);
 
   useEffect(() => {
     if (!visibleBanners.includes(selectedBanner)) {
@@ -809,6 +830,7 @@ export default function App() {
                 id: d.id,
                 itemId: edited.itemId,
                 step: edited.step,
+                ...(d.gameTime ? { gameTime: d.gameTime } : {}),
                 createdAt: d.createdAt,
               };
               if (edited.note !== undefined && edited.note !== '') {
@@ -873,7 +895,11 @@ export default function App() {
           ? normalizeNameKey(row.item.route).includes(q)
           : false;
         const matchNote = row.note ? normalizeNameKey(row.note).includes(q) : false;
-        if (!matchName && !matchRoute && !matchNote) return false;
+        const formattedDate = formatDropGameTime(row.gameTime);
+        const matchDate = formattedDate
+          ? normalizeNameKey(formattedDate.full).includes(q)
+          : false;
+        if (!matchName && !matchRoute && !matchNote && !matchDate) return false;
       }
       return true;
     });
@@ -1248,6 +1274,11 @@ export default function App() {
         <th className={`${thBase} px-3 sm:w-28 whitespace-nowrap hidden sm:table-cell`}>
           Количество
         </th>
+        {showDateColumn && (
+          <th className={`${thBase} px-3 md:w-36 whitespace-nowrap hidden md:table-cell`}>
+            Дата
+          </th>
+        )}
         <th className={`${thBase} pl-2 pr-4 w-24 text-right whitespace-nowrap last:rounded-tr-xl`}>
           Действия
         </th>
@@ -1255,92 +1286,122 @@ export default function App() {
     );
   };
 
-  const renderDropRow = (row: ComputedDropRow) => (
-    <tr
-      key={row.id}
-      className={`transition-colors ${
-        row.item.rank === 5
-          ? 'bg-amber-500/[0.05] hover:bg-amber-500/[0.09]'
-          : 'hover:bg-surface-hover'
-      }`}
-    >
-      <td className="py-2.5 pl-3 pr-2 w-16 text-right whitespace-nowrap font-mono-nums">
-        <span
-          className={`text-sm font-semibold ${
-            row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
-          }`}
-        >
-          {row.pityCount}
-        </span>
-      </td>
-      <td className="py-2.5 px-2 w-14 text-right whitespace-nowrap font-mono-nums text-xs text-ink-muted">
-        {row.totalPull}
-      </td>
-      <td className="py-2.5 pl-3 pr-3">
-        <div className="flex items-center justify-between gap-3 md:grid md:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,0.45fr)] md:items-center min-w-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <CatalogIcon item={row.item} size="sm" />
-            <div className="min-w-0">
-              <div
-                className={`font-medium truncate ${
-                  row.item.rank === 5 ? 'text-accent-text' : 'text-ink'
-                }`}
-              >
-                {row.item.name}
-              </div>
-              <ItemMetaLine
-                item={row.item}
-                extra={
-                  row.note && !/^\d{4}-\d{2}-\d{2}$/.test(row.note.trim()) ? (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate text-ink-body">{row.note}</span>
-                    </>
-                  ) : undefined
-                }
-              />
-            </div>
-          </div>
+  const renderDropRow = (row: ComputedDropRow) => {
+    const formattedDate = formatDropGameTime(row.gameTime);
+    const hasCustomNote = Boolean(row.note && !/^\d{4}-\d{2}-\d{2}$/.test(row.note.trim()));
 
-          {row.bannerResult && (
-            <div className="flex items-center md:justify-center shrink-0">
-              <OutcomeBadge result={row.bannerResult} />
+    return (
+      <tr
+        key={row.id}
+        className={`transition-colors ${
+          row.item.rank === 5
+            ? 'bg-amber-500/[0.05] hover:bg-amber-500/[0.09]'
+            : 'hover:bg-surface-hover'
+        }`}
+      >
+        <td className="py-2.5 pl-3 pr-2 w-16 text-right whitespace-nowrap font-mono-nums">
+          <span
+            className={`text-sm font-semibold ${
+              row.item.rank === 5 ? 'text-accent-hover' : 'text-rarity-4'
+            }`}
+          >
+            {row.pityCount}
+          </span>
+        </td>
+        <td className="py-2.5 px-2 w-14 text-right whitespace-nowrap font-mono-nums text-xs text-ink-muted">
+          {row.totalPull}
+        </td>
+        <td className="py-2.5 pl-3 pr-3">
+          <div className="flex items-center justify-between gap-3 md:grid md:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,0.45fr)] md:items-center min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <CatalogIcon item={row.item} size="sm" />
+              <div className="min-w-0">
+                <div
+                  className={`font-medium truncate ${
+                    row.item.rank === 5 ? 'text-accent-text' : 'text-ink'
+                  }`}
+                >
+                  {row.item.name}
+                </div>
+                <ItemMetaLine
+                  item={row.item}
+                  extra={
+                    hasCustomNote || (showDateColumn && formattedDate) ? (
+                      <>
+                        {hasCustomNote && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate text-ink-body">{row.note}</span>
+                          </>
+                        )}
+                        {showDateColumn && formattedDate && (
+                          <span className="md:hidden inline-flex items-center gap-1.5 font-mono-nums">
+                            <span aria-hidden="true">·</span>
+                            <span>{formattedDate.display}</span>
+                          </span>
+                        )}
+                      </>
+                    ) : undefined
+                  }
+                />
+              </div>
             </div>
-          )}
-        </div>
-      </td>
-      <td className="py-2.5 px-3 sm:w-28 whitespace-nowrap font-mono-nums text-xs text-ink-muted hidden sm:table-cell">
-        {formatConstellationOrRefinement(row.item.kind, row.occurrenceNumber)}
-      </td>
-      <td className="py-2.5 pl-2 pr-4 w-24 text-right whitespace-nowrap">
-        <div className="inline-flex items-center gap-1">
-          <Tooltip content="Редактировать">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingRow(row);
-                setAddModalOpen(true);
-              }}
-              aria-label="Редактировать"
-              className="p-1.5 rounded-md text-ink-subtle hover:text-ink hover:bg-control cursor-pointer"
-            >
-              <Pencil className="w-4 h-4" />
-            </button>
-          </Tooltip>
-          <Tooltip content="Удалить">
-            <button
-              type="button"
-              onClick={() => handleDeleteRow(row)}
-              aria-label="Удалить"
-              className="p-1.5 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </Tooltip>
-        </div>
-      </td>
-    </tr>
-  );
+
+            {row.bannerResult && (
+              <div className="flex items-center md:justify-center shrink-0">
+                <OutcomeBadge result={row.bannerResult} />
+              </div>
+            )}
+          </div>
+        </td>
+        <td className="py-2.5 px-3 sm:w-28 whitespace-nowrap font-mono-nums text-xs text-ink-muted hidden sm:table-cell">
+          {formatConstellationOrRefinement(row.item.kind, row.occurrenceNumber)}
+        </td>
+        {showDateColumn && (
+          <td className="py-2.5 px-3 md:w-36 whitespace-nowrap font-mono-nums text-xs text-ink-muted hidden md:table-cell">
+            {formattedDate ? (
+              formattedDate.full !== formattedDate.display ? (
+                <Tooltip content={formattedDate.full} className="inline-flex">
+                  <span>{formattedDate.display}</span>
+                </Tooltip>
+              ) : (
+                formattedDate.display
+              )
+            ) : (
+              <span className="text-ink-subtle">—</span>
+            )}
+          </td>
+        )}
+        <td className="py-2.5 pl-2 pr-4 w-24 text-right whitespace-nowrap">
+          <div className="inline-flex items-center gap-1">
+            <Tooltip content="Редактировать">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingRow(row);
+                  setAddModalOpen(true);
+                }}
+                aria-label="Редактировать"
+                className="p-1.5 rounded-md text-ink-subtle hover:text-ink hover:bg-control cursor-pointer"
+              >
+                <Pencil className="w-4 h-4" />
+              </button>
+            </Tooltip>
+            <Tooltip content="Удалить">
+              <button
+                type="button"
+                onClick={() => handleDeleteRow(row)}
+                aria-label="Удалить"
+                className="p-1.5 rounded-md text-ink-subtle hover:text-rose-300 hover:bg-control cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </Tooltip>
+          </div>
+        </td>
+      </tr>
+    );
+  };
 
   return (
     <IconRefreshContext.Provider value={iconRefreshVersion}>
@@ -2229,6 +2290,8 @@ export default function App() {
         }}
         showRecentInAddModal={showRecentInAddModal}
         onToggleShowRecentInAddModal={setShowRecentInAddModal}
+        showDateColumn={showDateColumn}
+        onToggleShowDateColumn={setShowDateColumn}
         onOpenChangelog={() => setChangelogOpen(true)}
         onClose={() => setSettingsOpen(false)}
       />

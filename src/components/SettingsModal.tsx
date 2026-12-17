@@ -10,6 +10,8 @@ interface SettingsModalProps {
   onToggleBannerVisibility: (bannerId: BannerId, visible: boolean) => void;
   showRecentInAddModal: boolean;
   onToggleShowRecentInAddModal: (show: boolean) => void;
+  showDateColumn: boolean;
+  onToggleShowDateColumn: (show: boolean) => void;
   onOpenChangelog?: () => void;
   onClose: () => void;
 }
@@ -20,6 +22,8 @@ export function SettingsModal({
   onToggleBannerVisibility,
   showRecentInAddModal,
   onToggleShowRecentInAddModal,
+  showDateColumn,
+  onToggleShowDateColumn,
   onOpenChangelog,
   onClose,
 }: SettingsModalProps) {
@@ -46,7 +50,7 @@ export function SettingsModal({
           <ModalCloseButton onClick={onClose} />
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
           <div className="space-y-3">
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
@@ -90,6 +94,36 @@ export function SettingsModal({
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Таблица истории
+              </h3>
+              <p className="text-xs text-ink-subtle mt-1">
+                Настройка отображения столбцов в таблице выпадений.
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-canvas border border-line divide-y divide-line">
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-ink">
+                    Показывать столбец с датой
+                  </div>
+                  <div className="text-[11px] text-ink-subtle">
+                    Отображать дату выпадения из игры в списке баннера
+                  </div>
+                </div>
+
+                <ToggleSwitch
+                  checked={showDateColumn}
+                  ariaLabel="Показывать столбец с датой в таблице истории"
+                  onChange={onToggleShowDateColumn}
+                />
+              </div>
             </div>
           </div>
 
