@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, PackageOpen, Plus, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { CatalogItem } from '../types/wish';
 import {
@@ -11,6 +11,7 @@ import {
 import { normalizeNameKey } from '../utils/wishCalculator';
 import {
   CatalogIcon,
+  IconRefreshContext,
   ModalCloseButton,
   PointerValueBadge,
   Tooltip,
@@ -124,17 +125,18 @@ function CatalogGridCardImage({
   syncDecode?: boolean;
 }) {
   const [sourceStage, setSourceStage] = useState(0);
+  const refreshVersion = useContext(IconRefreshContext);
 
   useEffect(() => {
     setSourceStage(0);
-  }, [item.icon, item.customImage]);
+  }, [item.icon, item.customImage, refreshVersion]);
 
+  const qs = refreshVersion > 0 ? `?v=${refreshVersion}` : '';
   const iconFolder = item.kind === 'character' ? 'Character' : 'Weapons';
-  const localSrc = item.icon ? `./data/icons/${iconFolder}/${item.icon}.png` : null;
+  const localSrc = item.icon ? `./data/icons/${iconFolder}/${item.icon}.png${qs}` : null;
   const githubSrc = item.icon
-    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${iconFolder}/${item.icon}.png`
+    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${iconFolder}/${item.icon}.png${qs}`
     : null;
-  const upstreamSrc = item.icon ? `https://gi.yatta.moe/assets/UI/${item.icon}.png` : null;
 
   const src = item.customImage
     ? item.customImage
@@ -142,11 +144,9 @@ function CatalogGridCardImage({
       ? localSrc
       : sourceStage === 1
         ? githubSrc
-        : sourceStage === 2
-          ? upstreamSrc
-          : null;
+        : null;
 
-  const failed = sourceStage >= 3 || !src;
+  const failed = sourceStage >= 2 || !src;
   const initials = item.name.trim().slice(0, 2).toUpperCase() || '?';
 
   if (src && !failed) {
@@ -178,17 +178,16 @@ function CatalogGridCardImage({
 
 function MaterialCardIcon({ material }: { material: MaterialMeta }) {
   const [sourceStage, setSourceStage] = useState(0);
+  const refreshVersion = useContext(IconRefreshContext);
 
   useEffect(() => {
     setSourceStage(0);
-  }, [material.icon]);
+  }, [material.icon, refreshVersion]);
 
-  const localSrc = material.icon ? `./data/icons/Resources/${material.icon}.png` : null;
+  const qs = refreshVersion > 0 ? `?v=${refreshVersion}` : '';
+  const localSrc = material.icon ? `./data/icons/Resources/${material.icon}.png${qs}` : null;
   const githubSrc = material.icon
-    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/Resources/${material.icon}.png`
-    : null;
-  const upstreamSrc = material.icon
-    ? `https://gi.yatta.moe/assets/UI/${material.icon}.png`
+    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/Resources/${material.icon}.png${qs}`
     : null;
 
   const src =
@@ -196,11 +195,9 @@ function MaterialCardIcon({ material }: { material: MaterialMeta }) {
       ? localSrc
       : sourceStage === 1
         ? githubSrc
-        : sourceStage === 2
-          ? upstreamSrc
-          : null;
+        : null;
 
-  if (src && sourceStage < 3) {
+  if (src && sourceStage < 2) {
     return (
       <img
         src={src}
@@ -228,24 +225,24 @@ function ElementCornerIcon({
   size?: 'sm' | 'md';
 }) {
   const [sourceStage, setSourceStage] = useState(0);
+  const refreshVersion = useContext(IconRefreshContext);
 
   useEffect(() => {
     setSourceStage(0);
-  }, [element]);
+  }, [element, refreshVersion]);
 
   if (!element || !VALID_ELEMENTS.has(element)) return null;
 
+  const qs = refreshVersion > 0 ? `?v=${refreshVersion}` : '';
   const iconName = `UI_Buff_Element_${element}`;
   const src =
     sourceStage === 0
-      ? `./data/icons/Elements/${iconName}.png`
+      ? `./data/icons/Elements/${iconName}.png${qs}`
       : sourceStage === 1
-        ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/Elements/${iconName}.png`
-        : sourceStage === 2
-          ? `https://gi.yatta.moe/assets/UI/${iconName}.png`
-          : null;
+        ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/Elements/${iconName}.png${qs}`
+        : null;
 
-  if (!src || sourceStage >= 3) return null;
+  if (!src || sourceStage >= 2) return null;
 
   const sizeClass = size === 'sm' ? 'w-5 h-5 p-0.5 rounded' : 'w-6 h-6 p-0.5 rounded-md';
 
@@ -471,9 +468,11 @@ export function ResourceCalculatorModal({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (!open || resourceData) return;
+    if (!open) return;
     let cancelled = false;
-    setResourceLoading(true);
+    if (!resourceData) {
+      setResourceLoading(true);
+    }
     loadResourceData()
       .then((data) => {
         if (!cancelled && data) {
@@ -488,7 +487,8 @@ export function ResourceCalculatorModal({
     return () => {
       cancelled = true;
     };
-  }, [open, resourceData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const sortedCatalog = useMemo(() => {
     return [...catalog].sort((a, b) => {

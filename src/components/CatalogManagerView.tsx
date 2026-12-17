@@ -6,7 +6,6 @@ import {
   RefreshCw,
   RefreshCwOff,
   RotateCcw,
-  Trash2,
 } from 'lucide-react';
 import type { CatalogItem, ItemKind, ItemOverride, ItemRank } from '../types/wish';
 import {
@@ -353,61 +352,48 @@ export function CatalogManagerView({
                   </button>
                 </Tooltip>
 
-                {!item.isCustom ? (
-                  <>
-                    <Tooltip
-                      content={
-                        isIgnored
-                          ? 'Обновление запрещено (снимите запрет справа)'
-                          : 'Обновить только эту запись из внешней базы'
-                      }
-                    >
-                      <button
-                        type="button"
-                        disabled={isIgnored || syncingAll || isSyncingOne}
-                        onClick={() => onSyncOneItem(item.id)}
-                        aria-label={`Обновить ${item.name}`}
-                        className="p-2 rounded-lg text-ink-muted hover:text-accent-hover hover:bg-control disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <RefreshCw
-                          className={`w-4 h-4 ${isSyncingOne ? 'animate-spin text-accent-hover' : ''}`}
-                        />
-                      </button>
-                    </Tooltip>
+                <Tooltip
+                  content={
+                    isIgnored
+                      ? 'Обновление запрещено (снимите запрет справа)'
+                      : item.isCustom
+                        ? 'Найти совпадение по названию и обновить из внешней базы'
+                        : 'Обновить только эту запись из внешней базы'
+                  }
+                >
+                  <button
+                    type="button"
+                    disabled={isIgnored || syncingAll || isSyncingOne}
+                    onClick={() => onSyncOneItem(item.id)}
+                    aria-label={`Обновить ${item.name}`}
+                    className="p-2 rounded-lg text-ink-muted hover:text-accent-hover hover:bg-control disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${isSyncingOne ? 'animate-spin text-accent-hover' : ''}`}
+                    />
+                  </button>
+                </Tooltip>
 
-                    <Tooltip
-                      content={
-                        isIgnored
-                          ? 'Запрещено для общего обновления (нажмите, чтобы разрешить)'
-                          : 'Запретить перезапись при общем обновлении'
-                      }
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onToggleIgnoreSync(item.id)}
-                        aria-label={`Переключить игнорирование обновления для ${item.name}`}
-                        className={`p-2 rounded-lg transition-colors cursor-pointer ${
-                          isIgnored
-                            ? 'text-accent-hover bg-amber-500/15 hover:bg-amber-500/25'
-                            : 'text-ink-subtle hover:text-ink hover:bg-control'
-                        }`}
-                      >
-                        <RefreshCwOff className="w-4 h-4" />
-                      </button>
-                    </Tooltip>
-                  </>
-                ) : (
-                  <Tooltip content="Удалить свой предмет">
-                    <button
-                      type="button"
-                      onClick={() => onDeleteCustomItem(item.id)}
-                      aria-label={`Удалить ${item.name}`}
-                      className="p-2 rounded-lg text-ink-subtle hover:text-rose-300 hover:bg-control transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </Tooltip>
-                )}
+                <Tooltip
+                  content={
+                    isIgnored
+                      ? 'Запрещено для общего обновления (нажмите, чтобы разрешить)'
+                      : 'Запретить перезапись при общем обновлении'
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => onToggleIgnoreSync(item.id)}
+                    aria-label={`Переключить игнорирование обновления для ${item.name}`}
+                    className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                      isIgnored
+                        ? 'text-accent-hover bg-amber-500/15 hover:bg-amber-500/25'
+                        : 'text-ink-subtle hover:text-ink hover:bg-control'
+                    }`}
+                  >
+                    <RefreshCwOff className="w-4 h-4" />
+                  </button>
+                </Tooltip>
               </div>
             </div>
           );

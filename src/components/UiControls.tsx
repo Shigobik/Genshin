@@ -1,5 +1,7 @@
 import {
+  createContext,
   forwardRef,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -12,6 +14,8 @@ import {
 import { createPortal } from 'react-dom';
 import { AlertCircle, Check, ChevronDown, Search, X } from 'lucide-react';
 import type { BannerDropResult, CatalogItem } from '../types/wish';
+
+export const IconRefreshContext = createContext<number>(0);
 
 /* -------------------------------------------------------------------------- */
 /* Modal body scroll lock (reference-counted)                                 */
@@ -759,17 +763,18 @@ const ICON_SIZE_CLASSES: Record<NonNullable<CatalogIconProps['size']>, string> =
 
 export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
   const [sourceStage, setSourceStage] = useState<number>(0);
+  const refreshVersion = useContext(IconRefreshContext);
 
   useEffect(() => {
     setSourceStage(0);
-  }, [item.icon, item.customImage]);
+  }, [item.icon, item.customImage, refreshVersion]);
 
+  const qs = refreshVersion > 0 ? `?v=${refreshVersion}` : '';
   const iconFolder = item.kind === 'character' ? 'Character' : 'Weapons';
-  const localSrc = item.icon ? `./data/icons/${iconFolder}/${item.icon}.png` : null;
+  const localSrc = item.icon ? `./data/icons/${iconFolder}/${item.icon}.png${qs}` : null;
   const githubSrc = item.icon
-    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${iconFolder}/${item.icon}.png`
+    ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/${iconFolder}/${item.icon}.png${qs}`
     : null;
-  const upstreamSrc = item.icon ? `https://gi.yatta.moe/assets/UI/${item.icon}.png` : null;
 
   const src = item.customImage
     ? item.customImage
@@ -777,11 +782,9 @@ export function CatalogIcon({ item, size = 'sm' }: CatalogIconProps) {
       ? localSrc
       : sourceStage === 1
         ? githubSrc
-        : sourceStage === 2
-          ? upstreamSrc
-          : null;
+        : null;
 
-  const failed = sourceStage >= 3 || !src;
+  const failed = sourceStage >= 2 || !src;
 
   const frameClass =
     item.rank === 5
@@ -1043,22 +1046,22 @@ export function GameCurrencyIcon({
   className?: string;
 }) {
   const [sourceStage, setSourceStage] = useState(0);
+  const refreshVersion = useContext(IconRefreshContext);
   const meta = GAME_CURRENCY_META[type];
 
   useEffect(() => {
     setSourceStage(0);
-  }, [meta.icon]);
+  }, [meta.icon, refreshVersion]);
 
+  const qs = refreshVersion > 0 ? `?v=${refreshVersion}` : '';
   const src =
     sourceStage === 0
-      ? `./data/icons/Resources/${meta.icon}.png`
+      ? `./data/icons/Resources/${meta.icon}.png${qs}`
       : sourceStage === 1
-        ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/Resources/${meta.icon}.png`
-        : sourceStage === 2
-          ? `https://gi.yatta.moe/assets/UI/${meta.icon}.png`
-          : null;
+        ? `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/icons/Resources/${meta.icon}.png${qs}`
+        : null;
 
-  if (!src) return null;
+  if (!src || sourceStage >= 2) return null;
 
   return (
     <img

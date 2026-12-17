@@ -43,6 +43,7 @@ import { StatisticsView } from './components/StatisticsView';
 import {
   BrandStarIcon,
   CatalogIcon,
+  IconRefreshContext,
   ItemMetaLine,
   KindFilterToggle,
   NavTabs,
@@ -70,6 +71,7 @@ import type {
   ItemOverride,
   ItemRank,
 } from './types/wish';
+import { loadResourceData } from './utils/resourceCalculator';
 import {
   applyItemOverrides,
   BANNER_META,
@@ -80,6 +82,7 @@ import {
   createEmptyBannersStore,
   createEmptyCustomCatalog,
   DEFAULT_STANDARD_5STAR_IDS,
+  findOfficialItemByName,
   formatConstellationOrRefinement,
   hasAnyWishOrCatalogData,
   normalizeBannersStore,
@@ -187,38 +190,65 @@ function serializeCatalogStore(catalog: CustomCatalogStore): string {
   });
 }
 
+const GITHUB_CATALOG_JSON_URL =
+  'https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json';
+
+async function fetchCatalogFromUrl(
+  url: string,
+  signal?: AbortSignal
+): Promise<{ items: CatalogItem[]; updatedAt: number } | null> {
+  try {
+    const res = await fetch(url, { signal });
+    const cType = res.headers.get('content-type') || '';
+    if (!res.ok || cType.includes('text/html')) return null;
+    const data = (await res.json()) as { items?: CatalogItem[]; updatedAt?: number };
+    if (!Array.isArray(data?.items)) return null;
+    return {
+      items: data.items,
+      updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
+    };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') throw err;
+    return null;
+  }
+}
+
 async function fetchOfficialCatalogJson(options?: {
   bustCache?: boolean;
   signal?: AbortSignal;
 }): Promise<{ items: CatalogItem[]; updatedAt: number } | null> {
   const qs = options?.bustCache ? `?t=${Date.now()}` : '';
-  try {
-    const res = await fetch(`./data/wish-catalog.json${qs}`, { signal: options?.signal });
-    const cType = res.headers.get('content-type') || '';
-    if (res.ok && cType.includes('application/json')) {
-      const data = (await res.json()) as { items?: CatalogItem[]; updatedAt?: number };
-      if (Array.isArray(data?.items)) {
-        return {
-          items: data.items,
-          updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
-        };
-      }
+
+  if (options?.bustCache) {
+    const [githubRes, localRes] = await Promise.allSettled([
+      fetchCatalogFromUrl(`${GITHUB_CATALOG_JSON_URL}${qs}`, options.signal),
+      fetchCatalogFromUrl(`./data/wish-catalog.json${qs}`, options.signal),
+    ]);
+
+    if (
+      (githubRes.status === 'rejected' &&
+        githubRes.reason instanceof Error &&
+        githubRes.reason.name === 'AbortError') ||
+      (localRes.status === 'rejected' &&
+        localRes.reason instanceof Error &&
+        localRes.reason.name === 'AbortError')
+    ) {
+      throw new DOMException('Aborted', 'AbortError');
     }
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') throw err;
+
+    const githubData = githubRes.status === 'fulfilled' ? githubRes.value : null;
+    const localData = localRes.status === 'fulfilled' ? localRes.value : null;
+
+    if (githubData && localData) {
+      return localData.updatedAt > githubData.updatedAt ? localData : githubData;
+    }
+    return githubData ?? localData;
   }
 
-  const resGithub = await fetch(
-    `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/wish-catalog.json${qs}`,
-    { signal: options?.signal }
-  );
-  if (!resGithub.ok) return null;
-  const gData = (await resGithub.json()) as { items?: CatalogItem[]; updatedAt?: number };
-  if (!Array.isArray(gData?.items)) return null;
-  return {
-    items: gData.items,
-    updatedAt: typeof gData.updatedAt === 'number' ? gData.updatedAt : Date.now(),
-  };
+  const localData = await fetchCatalogFromUrl(`./data/wish-catalog.json${qs}`, options?.signal);
+  if (localData) return localData;
+
+  return fetchCatalogFromUrl(`${GITHUB_CATALOG_JSON_URL}${qs}`, options?.signal);
 }
 
 export default function App() {
@@ -234,6 +264,7 @@ export default function App() {
   );
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [iconRefreshVersion, setIconRefreshVersion] = useState(0);
 
   const [syncingAll, setSyncingAll] = useState(false);
   const [syncingItemId, setSyncingItemId] = useState<string | null>(null);
@@ -659,7 +690,10 @@ export default function App() {
 
     const loadCatalog = async () => {
       try {
-        const data = await fetchOfficialCatalogJson({ signal: controller.signal });
+        const data = await fetchOfficialCatalogJson({
+          bustCache: reloadNonce > 0,
+          signal: controller.signal,
+        });
         if (!data) {
           throw new Error('Catalog file not found');
         }
@@ -684,19 +718,6 @@ export default function App() {
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadNonce]);
-
-  useEffect(() => {
-    if (officialCatalog.length === 0 || customCatalog.customItems.length === 0) return;
-    const { cleanedCustomCatalog, updatedBanners, cleanedCount } = cleanupDuplicateCustomItems(
-      customCatalog,
-      officialCatalog,
-      banners
-    );
-    if (cleanedCount > 0) {
-      setCustomCatalog(cleanedCustomCatalog);
-      setBanners(updatedBanners);
-    }
-  }, [officialCatalog, customCatalog, banners]);
 
   const mergedCatalog = useMemo(() => {
     const list: CatalogItem[] = [];
@@ -966,36 +987,48 @@ export default function App() {
         }
       }
 
+      // Overwrite edits except ignored items and user-created custom items
+      const customIds = new Set(customCatalog.customItems.map((c) => c.id));
+      const keptIconOverrides: Record<string, string> = {};
+      for (const [id, img] of Object.entries(customCatalog.iconOverrides)) {
+        if (ignoredSet.has(id) || customIds.has(id)) {
+          keptIconOverrides[id] = img;
+        }
+      }
+      const keptItemOverrides: Record<string, ItemOverride> = {};
+      for (const [id, ov] of Object.entries(customCatalog.itemOverrides ?? {})) {
+        if (ignoredSet.has(id) || customIds.has(id)) {
+          keptItemOverrides[id] = ov;
+        }
+      }
+      const prunedCustomCatalog: CustomCatalogStore = {
+        ...customCatalog,
+        iconOverrides: keptIconOverrides,
+        itemOverrides: keptItemOverrides,
+      };
+
+      const { cleanedCustomCatalog, updatedBanners, cleanedCount } = cleanupDuplicateCustomItems(
+        prunedCustomCatalog,
+        nextOfficial,
+        banners
+      );
+
       setOfficialCatalog(nextOfficial);
       setCatalogUpdatedAt(data.updatedAt);
       setCatalogError(null);
+      setCustomCatalog(cleanedCustomCatalog);
+      if (cleanedCount > 0) {
+        setBanners(updatedBanners);
+      }
+      setIconRefreshVersion(Date.now());
+      void loadResourceData(true);
 
-      // Overwrite edits except ignored items and user-created custom items
-      setCustomCatalog((prev) => {
-        const customIds = new Set(prev.customItems.map((c) => c.id));
-        const keptIconOverrides: Record<string, string> = {};
-        for (const [id, img] of Object.entries(prev.iconOverrides)) {
-          if (ignoredSet.has(id) || customIds.has(id)) {
-            keptIconOverrides[id] = img;
-          }
-        }
-        const keptItemOverrides: Record<string, ItemOverride> = {};
-        for (const [id, ov] of Object.entries(prev.itemOverrides ?? {})) {
-          if (ignoredSet.has(id) || customIds.has(id)) {
-            keptItemOverrides[id] = ov;
-          }
-        }
-        return {
-          ...prev,
-          iconOverrides: keptIconOverrides,
-          itemOverrides: keptItemOverrides,
-        };
-      });
-
-      const skippedText =
-        ignoredSet.size > 0 ? ` (пропущено защищённых: ${ignoredSet.size})` : '';
+      const details: string[] = [];
+      if (cleanedCount > 0) details.push(`объединено своих записей: ${cleanedCount}`);
+      if (ignoredSet.size > 0) details.push(`пропущено защищённых: ${ignoredSet.size}`);
+      const detailsText = details.length > 0 ? ` (${details.join(', ')})` : '';
       setSyncMessage(
-        `Каталог синхронизирован с репозиторием GitHub: ${nextOfficial.length} записей${skippedText}.`
+        `Каталог синхронизирован с репозиторием GitHub: ${nextOfficial.length} записей${detailsText}.`
       );
     } catch (err: unknown) {
       setSyncError(
@@ -1015,9 +1048,60 @@ export default function App() {
     setSyncMessage(null);
     try {
       const data = await fetchOfficialCatalogJson({ bustCache: true });
-      const freshItem = data?.items.find((i) => i.id === itemId) ?? null;
+      if (!data) {
+        throw new Error('Не удалось загрузить данные из репозитория.');
+      }
 
-      if (!freshItem || !data) {
+      const customItem = customCatalog.customItems.find((c) => c.id === itemId);
+      if (customItem) {
+        const matchedOfficial = findOfficialItemByName(customItem, data.items);
+        if (!matchedOfficial) {
+          throw new Error(`Запись «${customItem.name}» не найдена во внешней базе.`);
+        }
+
+        const ignoredSet = new Set(customCatalog.ignoredSyncIds ?? []);
+        const nextOfficial = officialCatalog.some((i) => i.id === matchedOfficial.id)
+          ? officialCatalog.map((i) =>
+              i.id === matchedOfficial.id && !ignoredSet.has(matchedOfficial.id)
+                ? matchedOfficial
+                : i
+            )
+          : [...officialCatalog, matchedOfficial];
+
+        const { cleanedCustomCatalog, updatedBanners, cleanedCount } = cleanupDuplicateCustomItems(
+          customCatalog,
+          nextOfficial,
+          banners,
+          { targetIds: new Set([itemId]) }
+        );
+
+        const nextIcons = { ...cleanedCustomCatalog.iconOverrides };
+        const nextItems = { ...(cleanedCustomCatalog.itemOverrides ?? {}) };
+        if (!ignoredSet.has(matchedOfficial.id)) {
+          delete nextIcons[matchedOfficial.id];
+          delete nextItems[matchedOfficial.id];
+        }
+
+        setOfficialCatalog(nextOfficial);
+        setCatalogUpdatedAt(data.updatedAt);
+        setIconRefreshVersion(Date.now());
+        setCustomCatalog({
+          ...cleanedCustomCatalog,
+          iconOverrides: nextIcons,
+          itemOverrides: nextItems,
+        });
+        if (cleanedCount > 0) {
+          setBanners(updatedBanners);
+        }
+
+        setSyncMessage(
+          `Запись «${customItem.name}» объединена с «${matchedOfficial.name}» и обновлена.`
+        );
+        return;
+      }
+
+      const freshItem = data.items.find((i) => i.id === itemId) ?? null;
+      if (!freshItem) {
         throw new Error('Запись не найдена в репозитории.');
       }
 
@@ -1027,6 +1111,7 @@ export default function App() {
           : [...prev, freshItem]
       );
       setCatalogUpdatedAt(data.updatedAt);
+      setIconRefreshVersion(Date.now());
 
       setCustomCatalog((prev) => {
         const nextIcons = { ...prev.iconOverrides };
@@ -1258,6 +1343,7 @@ export default function App() {
   );
 
   return (
+    <IconRefreshContext.Provider value={iconRefreshVersion}>
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Top Bar: fixed 3-zone grid so center nav and neighbors never jump */}
       <header className="border-b border-line bg-canvas/95 sticky top-0 z-30 backdrop-blur-sm">
@@ -2020,10 +2106,19 @@ export default function App() {
               }));
             }}
             onDeleteCustomItem={(itemId) =>
-              setCustomCatalog((prev) => ({
-                ...prev,
-                customItems: prev.customItems.filter((i) => i.id !== itemId),
-              }))
+              setCustomCatalog((prev) => {
+                const nextIcons = { ...prev.iconOverrides };
+                delete nextIcons[itemId];
+                const nextItems = { ...(prev.itemOverrides ?? {}) };
+                delete nextItems[itemId];
+                return {
+                  ...prev,
+                  customItems: prev.customItems.filter((i) => i.id !== itemId),
+                  iconOverrides: nextIcons,
+                  itemOverrides: nextItems,
+                  ignoredSyncIds: (prev.ignoredSyncIds ?? []).filter((id) => id !== itemId),
+                };
+              })
             }
             initialCreateName={createCustomInitialName}
             createModalOpen={createCustomOpen}
@@ -2156,5 +2251,6 @@ export default function App() {
         onClose={() => setChangelogOpen(false)}
       />
     </div>
+    </IconRefreshContext.Provider>
   );
 }

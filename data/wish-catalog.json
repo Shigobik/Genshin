@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1797443777592,
+  "updatedAt": 1796486666669,
   "items": [
     {
       "id": "avatar:10000078",
@@ -26,19 +26,6 @@
       ],
       "element": "Rock",
       "weaponType": "Одноручное"
-    },
-    {
-      "id": "avatar:10000149",
-      "kind": "character",
-      "name": "Анастасия",
-      "rank": 5,
-      "icon": "UI_AvatarIcon_Anastasya",
-      "route": "Anastasya",
-      "aliases": [
-        "Anastasya"
-      ],
-      "element": "Ice",
-      "weaponType": "Лук"
     },
     {
       "id": "avatar:10000096",
@@ -171,19 +158,6 @@
       ],
       "element": "Ice",
       "weaponType": "Лук"
-    },
-    {
-      "id": "avatar:10000147",
-      "kind": "character",
-      "name": "Даника",
-      "rank": 5,
-      "icon": "UI_AvatarIcon_Danica",
-      "route": "Danica",
-      "aliases": [
-        "Danica"
-      ],
-      "element": "Electric",
-      "weaponType": "Двуручное"
     },
     {
       "id": "avatar:10000003",
@@ -1085,18 +1059,6 @@
       "weaponType": "Катализатор"
     },
     {
-      "id": "weapon:12517",
-      "kind": "weapon",
-      "name": "Вешнее половодье",
-      "rank": 5,
-      "icon": "UI_EquipIcon_Claymore_Anchor",
-      "route": "Torrents of Spring",
-      "aliases": [
-        "Torrents of Spring"
-      ],
-      "weaponType": "Двуручное"
-    },
-    {
       "id": "weapon:12502",
       "kind": "weapon",
       "name": "Волчья погибель",
@@ -1827,18 +1789,6 @@
         "Silver Radiance of Gradlon - Sublimation"
       ],
       "weaponType": "Двуручное"
-    },
-    {
-      "id": "weapon:15517",
-      "kind": "weapon",
-      "name": "Серебряный рассвет",
-      "rank": 5,
-      "icon": "UI_EquipIcon_Bow_Ullr",
-      "route": "Silverdawn",
-      "aliases": [
-        "Silverdawn"
-      ],
-      "weaponType": "Лук"
     },
     {
       "id": "weapon:13514",
@@ -3312,18 +3262,6 @@
       "weaponType": "Двуручное"
     },
     {
-      "id": "weapon:390002",
-      "kind": "weapon",
-      "name": "Клинок озарения: Изначальный свет",
-      "rank": 4,
-      "icon": "UI_EquipIcon_Sword_WeaponQuestSnezhnaya01",
-      "route": "Exaiphanes Blade: First Light",
-      "aliases": [
-        "Exaiphanes Blade: First Light"
-      ],
-      "weaponType": "Одноручное"
-    },
-    {
       "id": "weapon:15419",
       "kind": "weapon",
       "name": "Клюв ибиса",
@@ -3910,18 +3848,6 @@
         "Crescent Pike"
       ],
       "weaponType": "Древковое"
-    },
-    {
-      "id": "weapon:12438",
-      "kind": "weapon",
-      "name": "Пламенный клык льва",
-      "rank": 4,
-      "icon": "UI_EquipIcon_Claymore_NatlanEventVennessa",
-      "route": "Blazing Lionfang",
-      "aliases": [
-        "Blazing Lionfang"
-      ],
-      "weaponType": "Двуручное"
     },
     {
       "id": "weapon:14412",

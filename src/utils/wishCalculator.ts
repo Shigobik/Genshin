@@ -524,10 +524,31 @@ export function findItemMatchByName(
   return { exact: null, suggestions: scored };
 }
 
+export function findOfficialItemByName(
+  item: Pick<CatalogItem, 'name' | 'kind'>,
+  officialCatalog: CatalogItem[]
+): CatalogItem | undefined {
+  const k = normalizeNameKey(item.name);
+  if (!k) return undefined;
+
+  const matchName = (off: CatalogItem) => normalizeNameKey(off.name) === k;
+  const matchAliasOrRoute = (off: CatalogItem) =>
+    Boolean(off.route && normalizeNameKey(off.route) === k) ||
+    Boolean(off.aliases?.some((a) => normalizeNameKey(a) === k));
+
+  return (
+    officialCatalog.find((off) => off.kind === item.kind && matchName(off)) ??
+    officialCatalog.find((off) => matchName(off)) ??
+    officialCatalog.find((off) => off.kind === item.kind && matchAliasOrRoute(off)) ??
+    officialCatalog.find((off) => matchAliasOrRoute(off))
+  );
+}
+
 export function cleanupDuplicateCustomItems(
   customCatalog: CustomCatalogStore,
   officialCatalog: CatalogItem[],
-  banners: BannersStore
+  banners: BannersStore,
+  options?: { targetIds?: Set<string> }
 ): {
   cleanedCustomCatalog: CustomCatalogStore;
   updatedBanners: BannersStore;
@@ -541,21 +562,18 @@ export function cleanupDuplicateCustomItems(
     };
   }
 
-  const officialByName = new Map<string, CatalogItem>();
-  for (const off of officialCatalog) {
-    const k = normalizeNameKey(off.name);
-    if (k && !officialByName.has(k)) {
-      officialByName.set(k, off);
-    }
-  }
-
+  const ignoredSet = new Set(customCatalog.ignoredSyncIds ?? []);
   const remappedIds = new Map<string, string>();
   const keptCustomItems: CatalogItem[] = [];
 
   for (const item of customCatalog.customItems) {
-    const k = normalizeNameKey(item.name);
-    const matchedOfficial = officialByName.get(k);
-    if (matchedOfficial && !item.customImage) {
+    if (ignoredSet.has(item.id) || (options?.targetIds && !options.targetIds.has(item.id))) {
+      keptCustomItems.push(item);
+      continue;
+    }
+
+    const matchedOfficial = findOfficialItemByName(item, officialCatalog);
+    if (matchedOfficial) {
       remappedIds.set(item.id, matchedOfficial.id);
     } else {
       keptCustomItems.push(item);

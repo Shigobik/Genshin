@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: "sync-catalog"
@@ -30,6 +31,8 @@ jobs:
         run: node scripts/sync-catalog.mjs
 
       - name: Commit and push changes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
@@ -39,4 +42,5 @@ jobs:
           else
             git commit -m "Auto-update catalog and icons from upstream"
             git push
+            gh workflow run deploy.yml
           fi

@@ -43,37 +43,78 @@ const CROWN_ID = '104319';
 let cachedResourceData: ResourceDataPayload | null = null;
 let inflightPromise: Promise<ResourceDataPayload | null> | null = null;
 
-export async function loadResourceData(): Promise<ResourceDataPayload | null> {
-  if (cachedResourceData) return cachedResourceData;
-  if (inflightPromise) return inflightPromise;
+async function fetchResourceDataFromUrl(
+  url: string
+): Promise<ResourceDataPayload | null> {
+  try {
+    const res = await fetch(url);
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || contentType.includes('text/html')) return null;
+    const parsed = (await res.json()) as ResourceDataPayload;
+    if (parsed && parsed.items && parsed.materials) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
-  inflightPromise = (async () => {
+export async function loadResourceData(
+  forceRefresh = false
+): Promise<ResourceDataPayload | null> {
+  if (!forceRefresh && cachedResourceData) return cachedResourceData;
+  if (!forceRefresh && inflightPromise) return inflightPromise;
+
+  const task = (async () => {
+    if (forceRefresh) {
+      const qs = `?t=${Date.now()}`;
+      const [githubRes, localRes] = await Promise.allSettled([
+        fetchResourceDataFromUrl(
+          `https://raw.githubusercontent.com/Shigobik/Genshin/main/data/resource-data.json${qs}`
+        ),
+        fetchResourceDataFromUrl(`./data/resource-data.json${qs}`),
+      ]);
+
+      const githubData = githubRes.status === 'fulfilled' ? githubRes.value : null;
+      const localData = localRes.status === 'fulfilled' ? localRes.value : null;
+
+      if (githubData && localData) {
+        const chosen =
+          (Number(localData.updatedAt) || 0) > (Number(githubData.updatedAt) || 0)
+            ? localData
+            : githubData;
+        cachedResourceData = chosen;
+        return chosen;
+      }
+
+      const fallback = githubData ?? localData;
+      if (fallback) {
+        cachedResourceData = fallback;
+        return fallback;
+      }
+      return cachedResourceData;
+    }
+
     const urls = [
       './data/resource-data.json',
       'https://raw.githubusercontent.com/Shigobik/Genshin/main/data/resource-data.json',
     ];
 
     for (const url of urls) {
-      try {
-        const res = await fetch(url);
-        const contentType = res.headers.get('content-type') || '';
-        if (res.ok && (contentType.includes('application/json') || url.endsWith('.json'))) {
-          const parsed = (await res.json()) as ResourceDataPayload;
-          if (parsed && parsed.items && parsed.materials) {
-            cachedResourceData = parsed;
-            return parsed;
-          }
-        }
-      } catch {
-        // Fallback to next source
+      const parsed = await fetchResourceDataFromUrl(url);
+      if (parsed) {
+        cachedResourceData = parsed;
+        return parsed;
       }
     }
 
     return null;
   })();
 
-  const result = await inflightPromise;
-  if (!result) {
+  inflightPromise = task;
+  const result = await task;
+  if (!result || forceRefresh) {
     inflightPromise = null;
   }
   return result;
