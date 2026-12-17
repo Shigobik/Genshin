@@ -70,13 +70,21 @@ const WEAPON_TYPE_RU = {
   WEAPON_CATALYST: 'Катализатор',
 };
 
-async function fetchJson(url) {
-  const res = await fetch(url, {
+const RUN_CACHE_BUST = Date.now();
+
+function withCacheBust(url) {
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}t=${RUN_CACHE_BUST}`;
+}
+
+async function fetchJson(url, { bustCache = false } = {}) {
+  const targetUrl = bustCache ? withCacheBust(url) : url;
+  const res = await fetch(targetUrl, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(15000),
   });
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status} for ${url}`);
+    throw new Error(`HTTP ${res.status} for ${targetUrl}`);
   }
   return res.json();
 }
@@ -136,7 +144,7 @@ async function downloadIcon(iconName, targetDir) {
   }
 
   try {
-    const res = await fetch(`${YATTA_ASSET_BASE}/${iconName}.png`, {
+    const res = await fetch(withCacheBust(`${YATTA_ASSET_BASE}/${iconName}.png`), {
       signal: AbortSignal.timeout(12000),
     });
     if (!res.ok) return false;
@@ -152,9 +160,9 @@ async function downloadIcon(iconName, targetDir) {
 async function fetchUpstreamCatalogAndMaterials() {
   console.log('Fetching avatars, weapons, and materials from Yatta API...');
   const [avatarPayload, weaponPayload, materialPayload] = await Promise.all([
-    fetchJson(`${YATTA_API_BASE}/avatar`),
-    fetchJson(`${YATTA_API_BASE}/weapon`),
-    fetchJson(`${YATTA_API_BASE}/material`),
+    fetchJson(`${YATTA_API_BASE}/avatar`, { bustCache: true }),
+    fetchJson(`${YATTA_API_BASE}/weapon`, { bustCache: true }),
+    fetchJson(`${YATTA_API_BASE}/material`, { bustCache: true }),
   ]);
 
   const items = [];
@@ -333,7 +341,9 @@ async function fetchResourceDatabase(catalogItems, rawMaterials) {
     if (!numericId) return;
     const endpoint = item.kind === 'character' ? 'avatar' : 'weapon';
     try {
-      const payload = await fetchJson(`${YATTA_API_BASE}/${endpoint}/${numericId}`);
+      const payload = await fetchJson(`${YATTA_API_BASE}/${endpoint}/${numericId}`, {
+        bustCache: true,
+      });
       const data = payload?.data;
       if (!data) return;
 
@@ -355,7 +365,7 @@ async function fetchResourceDatabase(catalogItems, rawMaterials) {
   });
 
   const materials = {};
-  for (const matId of usedMaterialIds) {
+  for (const matId of [...usedMaterialIds].sort()) {
     const raw = rawMaterials[matId];
     if (!raw) continue;
     materials[matId] = {
@@ -368,7 +378,6 @@ async function fetchResourceDatabase(catalogItems, rawMaterials) {
   }
 
   return {
-    updatedAt: Date.now(),
     characterExpPerLevel,
     weaponExpPerLevel,
     materials,
@@ -431,23 +440,101 @@ async function main() {
   );
   const newIconsCount = downloadResults.filter(Boolean).length;
 
-  const updatedAt = Date.now();
-  fs.writeFileSync(
-    CATALOG_FILE,
-    JSON.stringify({ updatedAt, items }, null, 2),
-    'utf8'
+  let existingCatalog = null;
+  if (fs.existsSync(CATALOG_FILE)) {
+    try {
+      existingCatalog = JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'));
+    } catch {
+      existingCatalog = null;
+    }
+  }
+
+  const prevCatalogIds = new Set(
+    Array.isArray(existingCatalog?.items) ? existingCatalog.items.map((i) => i.id) : []
   );
-  fs.writeFileSync(
-    RESOURCE_DATA_FILE,
-    JSON.stringify(resourceData),
-    'utf8'
+  const addedItems = items.filter((i) => !prevCatalogIds.has(i.id));
+  const catalogChanged =
+    !existingCatalog || JSON.stringify(existingCatalog.items) !== JSON.stringify(items);
+
+  if (catalogChanged) {
+    fs.writeFileSync(
+      CATALOG_FILE,
+      JSON.stringify({ updatedAt: Date.now(), items }, null, 2),
+      'utf8'
+    );
+  }
+
+  let existingResource = null;
+  if (fs.existsSync(RESOURCE_DATA_FILE)) {
+    try {
+      existingResource = JSON.parse(fs.readFileSync(RESOURCE_DATA_FILE, 'utf8'));
+    } catch {
+      existingResource = null;
+    }
+  }
+
+  const prevResourceCore = existingResource
+    ? {
+        characterExpPerLevel: existingResource.characterExpPerLevel,
+        weaponExpPerLevel: existingResource.weaponExpPerLevel,
+        materials: existingResource.materials,
+        items: existingResource.items,
+      }
+    : null;
+  const resourcesChanged =
+    !prevResourceCore || JSON.stringify(prevResourceCore) !== JSON.stringify(resourceData);
+
+  if (resourcesChanged) {
+    fs.writeFileSync(
+      RESOURCE_DATA_FILE,
+      JSON.stringify({ updatedAt: Date.now(), ...resourceData }),
+      'utf8'
+    );
+  }
+
+  const hasAnyChanges = catalogChanged || resourcesChanged || newIconsCount > 0;
+  console.log(
+    `Sync complete! Catalog items: ${items.length} (${
+      catalogChanged ? `updated, +${addedItems.length} new` : 'unchanged'
+    }), recipes: ${Object.keys(resourceData.items).length} (${
+      resourcesChanged ? 'updated' : 'unchanged'
+    }), newly downloaded icons: ${newIconsCount}`
   );
 
-  console.log(
-    `Sync complete! Catalog items: ${items.length}, recipes: ${
-      Object.keys(resourceData.items).length
-    }, newly downloaded icons: ${newIconsCount}`
-  );
+  if (addedItems.length > 0) {
+    console.log(
+      `New items: ${addedItems.map((i) => `${i.name} (${i.rank}★ ${i.kind})`).join(', ')}`
+    );
+  }
+
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    const addedNamesText =
+      addedItems.length > 0
+        ? addedItems
+            .slice(0, 20)
+            .map((i) => `${i.name} (${i.rank}★)`)
+            .join(', ') + (addedItems.length > 20 ? ` и ещё ${addedItems.length - 20}` : '')
+        : '—';
+
+    const lines = [
+      '## Результат обновления каталога',
+      '',
+      hasAnyChanges
+        ? '✅ **Найдены обновления** — база обновлена.'
+        : '⏭️ **Изменений нет** — все данные уже актуальны, пересборка сайта не требуется.',
+      '',
+      '| Параметр | Значение |',
+      '| --- | --- |',
+      `| Всего записей в каталоге | ${items.length} |`,
+      `| Новых персонажей/оружия | ${addedItems.length} (${addedNamesText}) |`,
+      `| Скачано новых иконок | ${newIconsCount} |`,
+      `| Файл каталога (wish-catalog.json) | ${catalogChanged ? 'Обновлён' : 'Без изменений'} |`,
+      `| Рецепты прокачки (resource-data.json) | ${resourcesChanged ? 'Обновлён' : 'Без изменений'} |`,
+      '',
+    ];
+    fs.appendFileSync(summaryPath, lines.join('\n'), 'utf8');
+  }
 }
 
 main().catch((err) => {

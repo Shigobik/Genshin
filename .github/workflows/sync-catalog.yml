@@ -39,8 +39,10 @@ jobs:
           git add data/
           if git diff --staged --quiet; then
             echo "No changes in catalog or icons."
+            echo "ℹ️ **Публикация сайта:** пропущена (в репозитории нет изменений)." >> "$GITHUB_STEP_SUMMARY"
           else
             git commit -m "Auto-update catalog and icons from upstream"
             git push
             gh workflow run deploy.yml
+            echo "🚀 **Публикация сайта:** изменения отправлены, запущена пересборка сайта." >> "$GITHUB_STEP_SUMMARY"
           fi
